@@ -1,5 +1,5 @@
 // 대기열 규칙. 선생님 화면이 계산해서 저장하고, 접수만 서버(grad_register)가 직접 처리한다.
-export const APP_VERSION = '3.2';
+export const APP_VERSION = '3.3';
 export const PEOPLE_MAX = 5;           // 5 = '5명 이상'
 const UNDO_MAX = 15;
 const UNDO_KEYS = ['teams', 'waiting', 'room', 'shooting', 'done'];
@@ -124,8 +124,10 @@ export class Queue {
       return { ok: true, msg: `'${last.label}'을(를) 되돌렸습니다.` };
     }
     if (action === 'reset') {
-      this.snapshot('전체 초기화');
-      Object.assign(s, { teams: {}, waiting: [], room: [], shooting: null, done: [] });
+      // 명단과 설정은 남긴다. 되돌리면 방송 기록도 함께 살아난다.
+      this.snapshot('초기화');
+      this.undo[this.undo.length - 1].data.calls = s.calls;
+      Object.assign(s, { teams: {}, waiting: [], room: [], shooting: null, done: [], calls: [] });
       return { ok: true };
     }
     if (action === 'settings') {

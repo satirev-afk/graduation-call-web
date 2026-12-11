@@ -15,6 +15,8 @@
   header h1 { font-size: 19px; }
   header .stats { white-space: nowrap; font-size: 14px; color: #b9cbe6; }
   header .stats b { color: #ffd166; font-size: 17px; }
+  #resetBtn { background: transparent; color: #fff; border: 1px solid #5f7699; border-radius: 8px; padding: 7px 12px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  #resetBtn:hover { background: #1f3a61; }
   header .sp { flex: 1; }
   header .addr { font-size: 13px; color: #b9cbe6; text-align: right; line-height: 1.5; }
   header .addr b { color: #fff; user-select: all; }
@@ -102,6 +104,7 @@
   <header>
     <h1>🎓 졸업사진 호출 · 선생님</h1>
     <div class="stats" id="stats"></div>
+    <button id="resetBtn" data-a="reset" title="명단은 남기고 접수·호출 기록을 지워 대기번호 1번부터 다시 시작합니다">🔄 초기화</button>
     <div class="sp"></div>
     <div class="addr" id="addr"></div>
   </header>
@@ -322,9 +325,9 @@
         <label>빈자리 채우기</label>
         <button class="btn" data-a="fill">촬영·상담실 빈자리만 채우기(완료 처리 없음)</button>
 
-        <label>행사 다시 시작</label>
-        <button class="btn red" data-a="reset">접수 내역 모두 지우기</button>
-        <div class="hint">명단은 남고 접수·완료 기록만 지웁니다. 지운 뒤에도 [되돌리기]로 살릴 수 있습니다.</div>
+        <label>초기화 (연습 뒤 처음부터)</label>
+        <button class="btn red" data-a="reset">접수·호출 기록 지우기</button>
+        <div class="hint">명단과 설정은 남고 대기번호가 1번부터 다시 시작합니다. 화면 위쪽 [🔄 초기화]와 같습니다. 바로 [되돌리기]를 누르면 살릴 수 있습니다.</div>
 
         <label>접속</label>
         <button class="btn" data-a="newcode">접속번호 바꾸기</button>
@@ -378,7 +381,12 @@
       case 'testVoice': return run('test_voice', {}, '호출 화면에 시험 방송을 보냈습니다');
       case 'localSound': localSound = !localSound; localStorage.setItem('localSound', localSound ? '1' : '0'); if (localSound) announcer.add({ texts: ['이 기기 소리를 켰습니다.'], repeat: 1 }); renderSide(); return;
       case 'fill': return run('fill', {});
-      case 'reset': if (confirm('접수·완료 기록을 모두 지울까요? (명단은 남습니다)')) run('reset', {}, '지웠습니다'); return;
+      case 'reset': {
+        const n = Object.keys(st.teams).length;
+        if (!n && !st.calls.length) return toast('이미 초기화된 상태입니다');
+        if (confirm(`접수한 ${n}팀의 접수·완료·호출 기록을 지우고 처음부터 시작할까요?\n\n학생 명단은 그대로 남습니다.`)) run('reset', {}, '초기화했습니다. 대기번호 1번부터 시작합니다');
+        return;
+      }
       case 'newcode': if (confirm('접속번호를 바꿀까요?\n지금 연결된 접수·호출 기기가 모두 끊기고, 새 번호로 다시 들어와야 합니다.')) { await call('grad_newcode'); poll.refresh(); toast('접속번호를 바꿨습니다'); } return;
       case 'password': $('pwForm').reset(); $('pwErr').textContent = ''; $('pwBox').showModal(); return;
       case 'logout': if (confirm('이 기기에서 로그아웃할까요?')) { await call('grad_logout'); goLogin(); } return;
