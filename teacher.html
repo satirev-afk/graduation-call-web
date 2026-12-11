@@ -13,7 +13,7 @@
   button { font-family: inherit; cursor: pointer; }
   header { background: #10233f; color: #fff; padding: 10px 18px; display: flex; align-items: center; gap: 18px; }
   header h1 { font-size: 19px; }
-  header .stats { display: flex; gap: 14px; font-size: 14px; color: #b9cbe6; }
+  header .stats { white-space: nowrap; font-size: 14px; color: #b9cbe6; }
   header .stats b { color: #ffd166; font-size: 17px; }
   header .sp { flex: 1; }
   header .addr { font-size: 13px; color: #b9cbe6; text-align: right; line-height: 1.5; }
@@ -55,6 +55,8 @@
   .row .nm { flex: 1; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   @media (max-width: 1100px) {
     body { height: auto; }
+    header { flex-wrap: wrap; gap: 6px 18px; }
+    header .addr { text-align: left; }
     .wrap { grid-template-columns: 1fr; }
     .panel.scroll .list { max-height: 70vh; }
   }
@@ -80,6 +82,15 @@
   .set .num button { width: 40px; }
   .set .num button.on { background: #10233f; color: #fff; }
   .search { width: 100%; padding: 8px 10px; font-size: 14px; border-radius: 8px; border: 1px solid #c9d3e3; margin-bottom: 4px; font-family: inherit; }
+  #pwBox { border: 0; border-radius: 14px; padding: 22px; width: min(92vw, 380px); margin: auto; color: #13233f; }
+  #pwBox::backdrop { background: rgba(16,35,63,.55); }
+  #pwBox h2 { font-size: 20px; margin-bottom: 12px; }
+  #pwBox label { display: block; font-weight: 700; margin-bottom: 10px; }
+  #pwBox input { width: 100%; padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #c9d3e3; margin-top: 4px; }
+  #pwBox .err { color: #c43c1c; font-weight: 700; min-height: 22px; }
+  #pwBox .end { display: flex; gap: 8px; margin-top: 10px; }
+  #pwBox .end button { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #c9d3e3; background: #fff; font-size: 16px; font-weight: 700; color: #13233f; }
+  #pwBox .end button.ok { background: #10233f; color: #fff; }
   #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #10233f; color: #fff;
            padding: 12px 22px; border-radius: 10px; font-size: 15px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 20; }
   #toast.show { opacity: 1; }
@@ -143,6 +154,15 @@
       </div>
     </div>
   </div>
+  <dialog id="pwBox"><form id="pwForm">
+    <h2>비밀번호 바꾸기</h2>
+    <label>지금 비밀번호<input type="password" id="pwOld" autocomplete="current-password" required></label>
+    <label>새 비밀번호<input type="password" id="pwNew" autocomplete="new-password" required></label>
+    <label>새 비밀번호 한 번 더<input type="password" id="pwNew2" autocomplete="new-password" required></label>
+    <div class="hint">10자 이상, 글자를 섞어 정해 주세요. 다른 기기의 선생님 로그인은 풀립니다.</div>
+    <div class="err" id="pwErr" role="alert"></div>
+    <div class="end"><button type="button" id="pwCancel">취소</button><button class="ok" id="pwOk">바꾸기</button></div>
+  </form></dialog>
   <div id="toast"></div>
   <input type="file" id="fileIn" accept=".xlsx" style="display:none">
 
@@ -308,6 +328,7 @@
 
         <label>접속</label>
         <button class="btn" data-a="newcode">접속번호 바꾸기</button>
+        <button class="btn" data-a="password">비밀번호 바꾸기</button>
         <button class="btn" data-a="logout">이 기기 로그아웃</button>
         <div class="hint">접속번호를 바꾸면 접수·호출 기기는 새 번호로 다시 들어와야 합니다.</div>
 
@@ -359,12 +380,28 @@
       case 'fill': return run('fill', {});
       case 'reset': if (confirm('접수·완료 기록을 모두 지울까요? (명단은 남습니다)')) run('reset', {}, '지웠습니다'); return;
       case 'newcode': if (confirm('접속번호를 바꿀까요?\n지금 연결된 접수·호출 기기가 모두 끊기고, 새 번호로 다시 들어와야 합니다.')) { await call('grad_newcode'); poll.refresh(); toast('접속번호를 바꿨습니다'); } return;
+      case 'password': $('pwForm').reset(); $('pwErr').textContent = ''; $('pwBox').showModal(); return;
       case 'logout': if (confirm('이 기기에서 로그아웃할까요?')) { await call('grad_logout'); goLogin(); } return;
       case 'purge':
         if (prompt('서버의 학생 명단과 접수·호출 기록을 모두 지웁니다. 되돌릴 수 없습니다.\n지우려면 "삭제"라고 입력하세요.') !== '삭제') return;
         await call('grad_purge'); poll.refresh(); toast('모두 지웠습니다'); return;
     }
   });
+
+  $('pwCancel').onclick = () => $('pwBox').close();
+  $('pwForm').onsubmit = async e => {
+    e.preventDefault();
+    if ($('pwNew').value !== $('pwNew2').value) { $('pwErr').textContent = '새 비밀번호 두 개가 다릅니다.'; return; }
+    $('pwOk').disabled = true; $('pwErr').textContent = '';
+    try {
+      const r = await call('grad_password', { p_old: $('pwOld').value, p_new: $('pwNew').value });
+      if (r.ok) { $('pwBox').close(); $('pwForm').reset(); toast('비밀번호를 바꿨습니다'); }
+      else $('pwErr').textContent = r.msg;
+    } catch (x) {
+      $('pwErr').textContent = x.message === 'http 404' ? 'Supabase에서 새 SQL을 먼저 실행해 주세요.' : '서버에 연결하지 못했습니다. 다시 해 주세요.';
+    }
+    $('pwOk').disabled = false;
+  };
 
   $('fileIn').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';
@@ -404,7 +441,7 @@
   $('recallBtn').onclick = () => run('recall', {}, '다시 불렀습니다');
   $('undoBtn').onclick = () => run('undo', {});
   document.addEventListener('keydown', e => {
-    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+    if ($('pwBox').open || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); if (!e.repeat) step('next', {}); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); run('undo', {}); }
   });

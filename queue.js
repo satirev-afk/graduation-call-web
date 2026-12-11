@@ -1,5 +1,5 @@
 // 대기열 규칙. 선생님 화면이 계산해서 저장하고, 접수만 서버(grad_register)가 직접 처리한다.
-export const APP_VERSION = '3.0';
+export const APP_VERSION = '3.1';
 export const PEOPLE_MAX = 5;           // 5 = '5명 이상'
 const UNDO_MAX = 15;
 const UNDO_KEYS = ['teams', 'waiting', 'room', 'shooting', 'done'];

@@ -64,7 +64,7 @@
   if (role === 'teacher') rpc('grad_status').then(r => {
     if (!r.need_setup) return;
     setup = true;
-    $('guide').textContent = 'Supabase 결과에 나온 설정번호를 넣고, 앞으로 쓸 비밀번호를 정해 주세요. (10자 이상)';
+    $('guide').textContent = 'Supabase 결과에 나온 설정번호를 넣고, 앞으로 쓸 비밀번호를 정해 주세요. (10자 이상, 글자 섞어서)';
     $('setup').hidden = false; $('pw2').hidden = false;
     pw.placeholder = '새 비밀번호'; pw.autocomplete = 'new-password'; $('go').textContent = '비밀번호 정하기';
     $('setup').focus();
