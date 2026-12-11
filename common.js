@@ -90,7 +90,21 @@ function koVoice() {
   const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang));
   return vs.find(v => /google|heami|sunhi|yuna|neural|online/i.test(v.name)) || vs[0] || null;
 }
+// 음성이 '1번'을 '한번'으로 읽지 않게, 읽을 때만 번호와 반을 한글로 바꾼다 (1번 → 일번, 12번 → 십이번)
+function readNumber(n) {
+  const d = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'], u = ['', '십', '백', '천'];
+  const s = String(Number(n));
+  if (s === '0') return '영';
+  if (s.length > 4) return s;
+  return s.split('').map((c, i) => {
+    const unit = u[s.length - 1 - i];
+    return c === '0' ? '' : (c === '1' && unit ? '' : d[+c]) + unit;
+  }).join('');
+}
+const forSpeech = text => text.replace(/(\d+)\s*(번|반)/g, (m, n, w) => readNumber(n) + w);
+
 function speak(text) {
+  text = forSpeech(text);
   return new Promise(resolve => {
     if (!('speechSynthesis' in window)) return resolve(false);
     const u = new SpeechSynthesisUtterance(text);
