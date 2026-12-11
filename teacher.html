@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ko" data-role="teacher">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>선생님 · 졸업사진 호출</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #eef2f8; color: #13233f;
+         font-size: 15px; height: 100vh; display: flex; flex-direction: column; }
+  button { font-family: inherit; cursor: pointer; }
+  header { background: #10233f; color: #fff; padding: 10px 18px; display: flex; align-items: center; gap: 18px; }
+  header h1 { font-size: 19px; }
+  header .stats { display: flex; gap: 14px; font-size: 14px; color: #b9cbe6; }
+  header .stats b { color: #ffd166; font-size: 17px; }
+  header .sp { flex: 1; }
+  header .addr { font-size: 13px; color: #b9cbe6; text-align: right; line-height: 1.5; }
+  header .addr b { color: #fff; user-select: all; }
+  header .addr b.code { color: #ffd166; font-size: 17px; letter-spacing: 1px; }
+  header .addr .off { color: #ff9c86; }
+  #nextBtn:disabled { opacity: .6; }
+  #conn { background: #e0532f; color: #fff; text-align: center; padding: 6px; display: none; }
+  .wrap { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 14px; padding: 14px; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .panel { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 2px 6px rgba(16,35,63,.08); }
+  .panel h2 { font-size: 15px; color: #5a6b86; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .panel.scroll { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .panel.scroll .list { overflow: auto; flex: 1; }
+  .slot { border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .slot:last-child { margin-bottom: 0; }
+  .slot .nm { font-size: 24px; font-weight: 800; flex: 1; }
+  .slot .nm small { font-size: 15px; color: #5a6b86; font-weight: 700; margin-right: 6px; }
+  .slot .pp { font-size: 15px; font-weight: 700; background: #fff; border-radius: 8px; padding: 3px 9px; }
+  .slot.shoot { background: #ffe9a8; }
+  .slot.room { background: #dbe8ff; }
+  .slot.empty { background: #f3f5f9; color: #9aa6b8; font-size: 16px; justify-content: center; padding: 18px; }
+  .mini { display: flex; gap: 4px; }
+  .mini button { font-size: 12px; padding: 5px 8px; border-radius: 6px; border: 1px solid #c9d3e3; background: #fff; color: #13233f; white-space: nowrap; }
+  .mini button:hover { background: #f0f4fa; }
+  .mini button.red { color: #c43c1c; border-color: #efc2b5; }
+  .bigbtns { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+  .bigbtns button { border: 0; border-radius: 12px; font-size: 17px; font-weight: 800; padding: 16px 6px; }
+  #nextBtn { background: #e0532f; color: #fff; font-size: 28px; grid-row: span 2; }
+  #nextBtn:active { transform: scale(.98); }
+  #recallBtn { background: #10233f; color: #fff; }
+  #undoBtn { background: #e3e8f0; color: #13233f; }
+  #fillBtn { background: #e3e8f0; color: #13233f; }
+  #undoBtn:disabled { opacity: .45; }
+  .hint { font-size: 12px; color: #7f8ea6; margin-top: 8px; line-height: 1.5; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: 1px solid #eef1f6; }
+  .row:hover { background: #f8fafd; }
+  .row .ord { font-weight: 800; color: #e0532f; min-width: 26px; text-align: right; }
+  .row .nm { flex: 1; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  @media (max-width: 1100px) {
+    body { height: auto; }
+    .wrap { grid-template-columns: 1fr; }
+    .panel.scroll .list { max-height: 70vh; }
+  }
+  .row .nm small { font-size: 13px; color: #5a6b86; margin-right: 4px; }
+  .row .tm { font-size: 12px; color: #9aa6b8; }
+  .tk { display: inline-block; min-width: 34px; text-align: center; background: #e0532f; color: #fff; border-radius: 6px;
+        font-size: 14px; font-weight: 800; padding: 1px 5px; margin-right: 8px; vertical-align: 2px; }
+  .tk::after { content: '번'; font-size: 11px; }
+  .tk:empty { display: none; }
+  .row select { font-family: inherit; font-size: 13px; padding: 3px; border-radius: 6px; border: 1px solid #c9d3e3; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #c9d3e3; background: #fff; font-weight: 700; color: #5a6b86; }
+  .tabs button.on { background: #10233f; color: #fff; border-color: #10233f; }
+  .clsTitle { font-weight: 800; margin: 12px 0 6px; font-size: 14px; color: #10233f; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 13px; padding: 5px 9px; border-radius: 20px; background: #f0f3f8; border: 1px solid #dde3ec; color: #13233f; }
+  .chip:hover { background: #ffd166; }
+  .set label { display: block; font-weight: 700; margin: 14px 0 6px; }
+  .set input[type=text] { width: 100%; padding: 8px; font-size: 14px; border-radius: 8px; border: 1px solid #c9d3e3; font-family: inherit; }
+  .set .btn { padding: 8px 12px; border-radius: 8px; border: 1px solid #c9d3e3; background: #fff; font-weight: 700; color: #13233f; margin: 2px 4px 2px 0; }
+  .set .btn.primary { background: #10233f; color: #fff; border-color: #10233f; }
+  .set .btn.red { color: #c43c1c; border-color: #efc2b5; }
+  .set .num button { width: 40px; }
+  .set .num button.on { background: #10233f; color: #fff; }
+  .search { width: 100%; padding: 8px 10px; font-size: 14px; border-radius: 8px; border: 1px solid #c9d3e3; margin-bottom: 4px; font-family: inherit; }
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #10233f; color: #fff;
+           padding: 12px 22px; border-radius: 10px; font-size: 15px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 20; }
+  #toast.show { opacity: 1; }
+  .callLog { font-size: 13px; color: #5a6b86; line-height: 1.7; max-height: 120px; overflow: auto; }
+  .empty-msg { color: #9aa6b8; padding: 20px; text-align: center; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🎓 졸업사진 호출 · 선생님</h1>
+    <div class="stats" id="stats"></div>
+    <div class="sp"></div>
+    <div class="addr" id="addr"></div>
+  </header>
+  <div id="conn">⚠ 인터넷 연결이 끊겼습니다. 다시 연결하는 중… 휴대폰 등 다른 기기에서 선생님으로 로그인하면 이어서 진행할 수 있습니다.</div>
+  <div class="wrap">
+    <!-- 왼쪽: 지금 상황 + 버튼 -->
+    <div class="col">
+      <div class="panel">
+        <h2>📸 촬영 중</h2>
+        <div id="shooting"></div>
+      </div>
+      <div class="panel">
+        <h2><span>🚪 상담실 대기 (<span id="roomSize"></span>팀)</span><span style="font-size:12px">위쪽 팀이 다음 촬영</span></h2>
+        <div id="room"></div>
+      </div>
+      <div class="panel">
+        <div class="bigbtns">
+          <button id="nextBtn">다음 ▶</button>
+          <button id="recallBtn">🔊 다시 부르기</button>
+          <button id="undoBtn">↩ 되돌리기</button>
+        </div>
+        <div class="hint">
+          <b>다음</b>(또는 촬영 중 칸의 <b>완료</b>) = 촬영 중 팀 완료 → 상담실 첫 팀 촬영 → 대기실 첫 팀을 상담실로 호출(스탠바이미 방송)<br>
+          키보드 <b>→</b> 또는 <b>PageDown</b>(발표용 리모컨)도 다음 · <b>Ctrl+Z</b> 되돌리기
+        </div>
+      </div>
+      <div class="panel">
+        <h2>최근 방송</h2>
+        <div class="callLog" id="callLog"></div>
+      </div>
+    </div>
+
+    <!-- 가운데: 대기실 -->
+    <div class="col">
+      <div class="panel scroll">
+        <h2><span>🪑 대기실 (<span id="waitCount">0</span>팀)</span><span style="font-size:12px">접수한 순서</span></h2>
+        <div class="list" id="waiting"></div>
+      </div>
+    </div>
+
+    <!-- 오른쪽: 미접수/완료/설정 -->
+    <div class="col">
+      <div class="panel scroll">
+        <div class="tabs">
+          <button data-tab="notyet" class="on">미접수</button>
+          <button data-tab="done">완료</button>
+          <button data-tab="settings">설정·명단</button>
+        </div>
+        <div class="list" id="side"></div>
+      </div>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <input type="file" id="fileIn" accept=".xlsx" style="display:none">
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const queueModule = import('./queue.js');
+  let appVersion = '';
+  queueModule.then(m => { appVersion = m.APP_VERSION; });
+  let st = null, tab = 'notyet', search = '', localSound = localStorage.getItem('localSound') === '1', lastSeq = null;
+  const announcer = makeAnnouncer();
+
+  // 선생님 화면은 최신 내용(base)에 버튼 동작을 적용해 저장한다.
+  // 그사이 접수가 들어왔으면 서버가 최신 내용을 돌려주므로 그 위에 다시 적용한다.
+  let base = null, extra = { code: '', devices: {} }, line = Promise.resolve();
+  function show() {
+    const last = base.undo[base.undo.length - 1];
+    st = Object.assign({}, base.state, extra, { undo_label: last ? last.label : null });
+    render();
+  }
+  function take(r) {
+    if (!base || r.v > base.v) base = { v: r.v, state: r.state, undo: r.undo };
+    poll.seen(base.v);
+  }
+  function act(name, body) {        // 빠르게 여러 번 눌러도 한 줄로 차례차례 처리한다
+    const job = line.then(() => actNow(name, body));
+    line = job.catch(() => {});
+    return job;
+  }
+  async function actNow(name, body) {
+    const { Queue } = await queueModule;
+    if (!base) throw new Error('not ready');
+    for (let i = 0; i < 6; i++) {
+      const q = new Queue(structuredClone(base.state), structuredClone(base.undo));
+      const r = q.act(name, body);
+      if (!r.ok) return r;
+      const saved = await call('grad_save', { p_v: base.v, p_state: q.s, p_undo: q.undo });
+      if (saved.ok) { take({ v: saved.v, state: q.s, undo: q.undo }); show(); return r; }
+      if (!saved.conflict) return saved;
+      take(saved);
+    }
+    return { ok: false, msg: '다른 기기와 겹쳤습니다. 다시 눌러 주세요.' };
+  }
+
+  function toast(msg) {
+    $('toast').textContent = msg; $('toast').classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('show'), 2400);
+  }
+  async function run(name, body, okMsg) {
+    try {
+      const r = await act(name, body);
+      if (!r.ok) toast(r.msg || '하지 못했습니다'); else if (okMsg || r.msg) toast(r.msg || okMsg);
+      poll.refresh();
+      return r;
+    } catch (e) { toast('서버와 연결되지 않았습니다'); }
+  }
+  const S = sid => st.students[sid] || { cls: '?', num: '?', name: sid };
+  const tk = sid => (st.teams[sid] || {}).ticket;
+  const who = sid => { const s = S(sid); return `<span class="tk">${tk(sid) ?? ''}</span><small>${s.cls}반 ${s.num}번</small>${esc(s.name)}`; };
+  const pp = sid => peopleText((st.teams[sid] || {}).people || 1);
+
+  function render() {
+    if (!st) return;
+    const nTeams = Object.keys(st.teams).length, nStu = Object.keys(st.students).length;
+    $('stats').innerHTML = `접수 <b>${nTeams}</b> · 완료 <b>${st.done.length}</b> · 남음 <b>${st.waiting.length + st.room.length + (st.shooting ? 1 : 0)}</b> · 미접수 <b>${nStu - nTeams}</b>`;
+    $('roomSize').textContent = st.settings.room_size;
+
+    $('shooting').innerHTML = st.shooting
+      ? `<div class="slot shoot"><div class="nm">${who(st.shooting)}</div><span class="pp">${pp(st.shooting)}</span>
+           <div class="mini"><button data-a="toWaitFront" data-sid="${st.shooting}">대기실 맨앞</button><button data-a="done" data-sid="${st.shooting}">완료</button></div></div>`
+      : `<div class="slot empty">비어 있음 — [다음]을 누르면 채워집니다</div>`;
+
+    let room = st.room.map(sid => `<div class="slot room"><div class="nm">${who(sid)}</div><span class="pp">${pp(sid)}</span>
+        <div class="mini"><button data-a="recall" data-sid="${sid}">🔊</button><button data-a="shoot" data-sid="${sid}">촬영</button><button data-a="toWaitFront" data-sid="${sid}">대기실로</button></div></div>`).join('');
+    for (let i = st.room.length; i < st.settings.room_size; i++) room += `<div class="slot empty">빈자리</div>`;
+    $('room').innerHTML = room || '<div class="slot empty">상담실 대기 없음(설정 0팀)</div>';
+
+    $('waitCount').textContent = st.waiting.length;
+    $('waiting').innerHTML = st.waiting.length ? st.waiting.map((sid, i) => `
+      <div class="row"><span class="ord" title="대기실 순서">${i + 1}</span><span class="nm">${who(sid)}</span>
+        <select data-a="people" data-sid="${sid}">${[1,2,3,4,5].map(n => `<option value="${n}" ${n === (st.teams[sid]||{}).people ? 'selected' : ''}>${peopleText(n)}</option>`).join('')}</select>
+        <span class="tm">${(st.teams[sid] || {}).reg_time || ''}</span>
+        <div class="mini">
+          <button data-a="up" data-sid="${sid}" title="한 칸 앞으로">▲</button>
+          <button data-a="down" data-sid="${sid}" title="한 칸 뒤로">▼</button>
+          <button data-a="back3" data-sid="${sid}" title="자리에 없을 때 3칸 뒤로">자리없음</button>
+          <button data-a="callNow" data-sid="${sid}" title="바로 상담실로 호출">호출</button>
+          <button data-a="cancel" data-sid="${sid}" class="red" title="접수 취소">✕</button>
+        </div></div>`).join('') : '<div class="empty-msg">기다리는 팀이 없습니다</div>';
+
+    $('undoBtn').disabled = !st.undo_label;
+    $('undoBtn').title = st.undo_label ? `되돌리기: ${st.undo_label}` : '';
+    $('callLog').innerHTML = [...st.calls].reverse().slice(0, 8).map(c => `${c.time} · ${esc(c.texts.join(' / '))}`).join('<br>') || '아직 없음';
+    renderAddr();
+    renderSide();
+
+    // 이 기기에서도 소리 내기
+    if (lastSeq === null) lastSeq = st.call_seq;
+    st.calls.filter(c => c.seq > lastSeq).forEach(c => { if (localSound) announcer.add({ texts: c.texts, repeat: 1 }); });
+    lastSeq = st.call_seq;
+  }
+
+  function renderAddr() {
+    const n = (k, name) => st.devices[k] ? `${name} ${st.devices[k]}대 연결됨` : `<span class="off">${name} 연결 안 됨</span>`;
+    $('addr').innerHTML = `접수·호출 접속번호 <b class="code">${st.code}</b> · 주소 <b>${(location.host + location.pathname).replace('teacher.html', '')}</b><br>${n('reception', '접수')} · ${n('display', '호출')}`;
+  }
+
+  function renderSide() {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    const side = $('side');
+    if (tab === 'notyet') {
+      const rest = Object.values(st.students).filter(s => !st.teams[s.sid])
+        .filter(s => !search || s.name.includes(search) || `${s.cls}반`.includes(search))
+        .sort((a, b) => a.cls - b.cls || a.num - b.num);
+      if (!Object.keys(st.students).length) { side.innerHTML = '<div class="empty-msg">명단이 없습니다. [설정·명단] 탭에서 엑셀을 불러오세요.</div>'; return; }
+      // 검색칸은 다시 만들지 않는다(한글 입력이 끊기지 않도록)
+      if (!$('search')) side.innerHTML = `<input class="search" id="search" placeholder="이름 찾기 (누르면 선생님이 대신 접수)"><div id="notyetList"></div>`, $('search').value = search;
+      let html = '';
+      let cur = null;
+      rest.forEach(s => {
+        if (s.cls !== cur) { if (cur !== null) html += '</div>'; cur = s.cls; html += `<div class="clsTitle">${s.cls}반 (${rest.filter(x => x.cls === s.cls).length}명)</div><div class="chips">`; }
+        html += `<button class="chip" data-a="register" data-sid="${s.sid}">${s.num} ${esc(s.name)}</button>`;
+      });
+      if (cur !== null) html += '</div>';
+      if (!rest.length) html += '<div class="empty-msg">모두 접수했습니다 🎉</div>';
+      $('notyetList').innerHTML = html;
+    } else if (tab === 'done') {
+      side.innerHTML = st.done.length ? [...st.done].reverse().map((sid, i) => `
+        <div class="row"><span class="ord" style="color:#5a6b86">${st.done.length - i}</span><span class="nm">${who(sid)}</span><span class="tm">${pp(sid)}</span>
+          <div class="mini"><button data-a="toWaitFront" data-sid="${sid}">다시 찍기(대기 맨앞)</button></div></div>`).join('')
+        : '<div class="empty-msg">아직 완료한 팀이 없습니다</div>';
+    } else {
+      if (document.activeElement && document.activeElement.id === 'tpl') return;  // 문구 고치는 중
+      const s = st.settings;
+      side.innerHTML = `<div class="set">
+        <label>명단 (현재 ${s.grade ? s.grade + '학년 ' : ''}${Object.keys(st.students).length}명)</label>
+        <button class="btn primary" data-a="upload">📂 명단 엑셀 불러오기</button>
+        <a class="btn" href="sample.xlsx" download="명단_양식.xlsx" style="display:inline-block;text-decoration:none">명단 양식 내려받기</a>
+        <div class="hint">엑셀 파일은 이 기기 안에서만 읽고, 고른 학년의 <b>반 · 번호 · 이름</b>만 서버에 올립니다. 한 시트에 반이 옆으로 나란히 있어도 되고, 학년별 시트가 있는 명렬표면 불러올 때 학년을 물어봅니다.</div>
+
+        <label>상담실에서 기다리는 팀 수</label>
+        <div class="num">${[0,1,2,3].map(n => `<button class="btn ${n === s.room_size ? 'on' : ''}" data-a="roomSize" data-n="${n}">${n}</button>`).join('')}</div>
+
+        <label>호출 문구 <span class="hint">({대기번호} {반} {번호} {이름} 사용 가능)</span></label>
+        <div class="hint" style="margin-bottom:6px">같은 이름 학생(예: 김하늘 2명)은 {이름} 앞에 반이 자동으로 붙어 "2반 김하늘님"으로 불립니다.</div>
+        <input type="text" id="tpl" value="${esc(s.template)}">
+        <button class="btn" data-a="saveTpl">문구 저장</button>
+
+        <label>방송 반복 횟수</label>
+        <div class="num">${[1,2,3].map(n => `<button class="btn ${n === s.repeat ? 'on' : ''}" data-a="repeat" data-n="${n}">${n}</button>`).join('')}</div>
+
+        <label>소리 시험</label>
+        <button class="btn" data-a="testVoice">🔊 호출 화면에서 시험 방송</button>
+        <button class="btn ${localSound ? 'primary' : ''}" data-a="localSound">이 기기에서도 소리: ${localSound ? '켬' : '끔'}</button>
+
+        <label>빈자리 채우기</label>
+        <button class="btn" data-a="fill">촬영·상담실 빈자리만 채우기(완료 처리 없음)</button>
+
+        <label>행사 다시 시작</label>
+        <button class="btn red" data-a="reset">접수 내역 모두 지우기</button>
+        <div class="hint">명단은 남고 접수·완료 기록만 지웁니다. 지운 뒤에도 [되돌리기]로 살릴 수 있습니다.</div>
+
+        <label>접속</label>
+        <button class="btn" data-a="newcode">접속번호 바꾸기</button>
+        <button class="btn" data-a="logout">이 기기 로그아웃</button>
+        <div class="hint">접속번호를 바꾸면 접수·호출 기기는 새 번호로 다시 들어와야 합니다.</div>
+
+        <label>행사가 끝난 뒤</label>
+        <button class="btn red" data-a="purge">서버에서 학생 명단·기록 모두 삭제</button>
+        <div class="hint">인터넷 서버에 있는 학생 이름과 접수·호출 기록을 지웁니다. <b>되돌릴 수 없습니다.</b></div>
+        <div class="hint" style="margin-top:16px">v${appVersion}</div>
+      </div>`;
+    }
+  }
+
+  document.addEventListener('input', e => { if (e.target.id === 'search') { search = e.target.value.trim(); renderSide(); } });
+  document.addEventListener('change', async e => {
+    if (e.target.dataset.a === 'people') run('people', { sid: e.target.dataset.sid, people: +e.target.value }, '인원을 바꿨습니다');
+  });
+  document.addEventListener('click', async e => {
+    const t = e.target.closest('[data-tab]');
+    if (t) { tab = t.dataset.tab; $('side').innerHTML = ''; renderSide(); return; }
+    const b = e.target.closest('[data-a]');
+    if (!b || b.tagName === 'SELECT') return;
+    const sid = b.dataset.sid, a = b.dataset.a;
+    const s = sid ? S(sid) : null;
+    switch (a) {
+      case 'up': return run('shift', { sid, delta: -1 });
+      case 'down': return run('shift', { sid, delta: 1 });
+      case 'back3': return run('shift', { sid, delta: 3 }, `${s.name}님을 3칸 뒤로 보냈습니다`);
+      case 'callNow': return run('move', { sid, to: 'room' }, `${s.name}님을 상담실로 호출했습니다`);
+      case 'cancel': if (confirm(`${s.cls}반 ${s.name}님 접수를 취소할까요?`)) run('cancel', { sid }, '접수를 취소했습니다'); return;
+      case 'recall': return run('recall', { sid }, '다시 불렀습니다');
+      case 'shoot': return run('move', { sid, to: 'shooting' });
+      case 'toWaitFront': return run('move', { sid, to: 'waiting', index: 0 }, `${s.name}님을 대기실 맨 앞으로 옮겼습니다`);
+      case 'done': return step('move', { sid, to: 'done' });
+      case 'register': {
+        const n = prompt(`${s.cls}반 ${s.num}번 ${s.name}님 — 촬영 인원(1~4, 5명 이상은 5)`, '3');
+        if (n === null) return;
+        const k = Math.max(1, Math.min(5, parseInt(n) || 1));
+        return run('register', { sid, people: k }, `${s.name}님 접수 (${peopleText(k)})`);
+      }
+      case 'upload': return $('fileIn').click();
+      case 'roomSize': return run('settings', { room_size: +b.dataset.n });
+      case 'repeat': return run('settings', { repeat: +b.dataset.n });
+      case 'saveTpl': {
+        const v = $('tpl').value;
+        if (!v.includes('{이름}')) return toast('문구에 {이름}이 들어가야 합니다');
+        return run('settings', { template: v }, '문구를 저장했습니다');
+      }
+      case 'testVoice': return run('test_voice', {}, '호출 화면에 시험 방송을 보냈습니다');
+      case 'localSound': localSound = !localSound; localStorage.setItem('localSound', localSound ? '1' : '0'); if (localSound) announcer.add({ texts: ['이 기기 소리를 켰습니다.'], repeat: 1 }); renderSide(); return;
+      case 'fill': return run('fill', {});
+      case 'reset': if (confirm('접수·완료 기록을 모두 지울까요? (명단은 남습니다)')) run('reset', {}, '지웠습니다'); return;
+      case 'newcode': if (confirm('접속번호를 바꿀까요?\n지금 연결된 접수·호출 기기가 모두 끊기고, 새 번호로 다시 들어와야 합니다.')) { await call('grad_newcode'); poll.refresh(); toast('접속번호를 바꿨습니다'); } return;
+      case 'logout': if (confirm('이 기기에서 로그아웃할까요?')) { await call('grad_logout'); goLogin(); } return;
+      case 'purge':
+        if (prompt('서버의 학생 명단과 접수·호출 기록을 모두 지웁니다. 되돌릴 수 없습니다.\n지우려면 "삭제"라고 입력하세요.') !== '삭제') return;
+        await call('grad_purge'); poll.refresh(); toast('모두 지웠습니다'); return;
+    }
+  });
+
+  $('fileIn').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    if (Object.keys(st.teams).length && !confirm('이미 접수된 팀이 있습니다. 명단을 바꿀까요?\n(새 명단에 같은 반·번호가 있으면 접수는 유지됩니다)')) return;
+    let r;
+    try {
+      const { readRoster } = await import('./roster.js');
+      const all = await readRoster(await f.arrayBuffer());
+      if (!all.length) return toast('명단을 찾지 못했습니다. 반·번호·이름(성명) 열이 있는지 확인해 주세요.');
+      const grades = [...new Set(all.map(s => s.grade).filter(g => g !== null))].sort((a, b) => a - b);
+      let grade = grades.length === 1 ? grades[0] : null, pick = all;
+      if (grades.length > 1) {   // 여러 학년이 들어 있는 명렬표
+        const list = grades.map(g => `${g}학년(${all.filter(s => s.grade === g).length}명)`).join(', ');
+        const ans = prompt(`이 엑셀에는 여러 학년이 있습니다: ${list}\n졸업사진을 찍을 학년 숫자를 입력하세요.`, String(Math.max(...grades)));
+        if (ans === null) return;
+        grade = parseInt(ans);
+        pick = all.filter(s => s.grade === grade);
+        if (!pick.length) return toast('그 학년이 엑셀에 없습니다');
+      }
+      r = await act('roster', { grade, students: pick.map(s => ({ cls: s.cls, num: s.num, name: s.name })) });
+    } catch (e) { return toast('명단을 올리지 못했습니다. 엑셀 파일(.xlsx)과 인터넷 연결을 확인해 주세요.'); }
+    if (r.ok) { toast(`${r.grade ? r.grade + '학년 ' : ''}명단 ${r.count}명 (${r.classes.join(', ')}반)을 불러왔습니다`); tab = 'notyet'; $('side').innerHTML = ''; }
+    else toast(r.msg);
+    poll.refresh();
+  });
+
+  // 인터넷이 느릴 때 두 번 눌려 두 팀이 넘어가지 않게, 답이 올 때까지 막는다
+  let stepping = false;
+  async function step(name, body) {
+    if (stepping) return;
+    stepping = true; $('nextBtn').disabled = true;
+    await run(name, body);
+    stepping = false; $('nextBtn').disabled = false;
+  }
+  $('nextBtn').onclick = () => step('next', {});
+  $('recallBtn').onclick = () => run('recall', {}, '다시 불렀습니다');
+  $('undoBtn').onclick = () => run('undo', {});
+  document.addEventListener('keydown', e => {
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); if (!e.repeat) step('next', {}); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); run('undo', {}); }
+  });
+
+  keepAwake();
+  const poll = startPolling(r => {
+    if (!r.same) take(r);
+    const now = JSON.stringify([base.v, r.code, r.devices]);
+    if (now === show.last) return;      // 바뀐 것이 없으면 화면을 다시 그리지 않는다
+    show.last = now;
+    extra = { code: r.code, devices: r.devices };
+    show();
+  }, ok => { $('conn').style.display = ok ? 'none' : 'block'; });
+</script>
+</body>
+</html>

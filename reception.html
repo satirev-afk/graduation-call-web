@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ko" data-role="reception">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>접수 · 졸업사진</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+         background: #f3f6fb; color: #13233f; user-select: none; display: flex; flex-direction: column; }
+  header { background: #10233f; color: #fff; padding: 2.2vmin 3vmin; display: flex; align-items: center; gap: 2vmin; }
+  header h1 { font-size: 4.2vmin; flex: 1; }
+  header button { font-size: 3vmin; padding: 1.2vmin 2.6vmin; border-radius: 1.2vmin; border: 2px solid #fff;
+                  background: transparent; color: #fff; font-family: inherit; font-weight: 700; cursor: pointer; }
+  main { flex: 1; padding: 3vmin; overflow: auto; }
+  .guide { font-size: 4.4vmin; font-weight: 800; margin-bottom: 2.5vmin; }
+  .guide small { font-size: 3vmin; color: #5a6b86; font-weight: 600; margin-left: 1.5vmin; }
+  main.pickClass { display: flex; flex-direction: column; overflow: hidden; }
+  .classes { flex: 1; display: grid; gap: 3vmin; min-height: 0; }
+  .classes button { font-size: 18vmin; font-weight: 900; border-radius: 3vmin; border: 0;
+                    background: #fff; color: #10233f; box-shadow: 0 .5vmin 1.5vmin rgba(16,35,63,.12);
+                    font-family: inherit; cursor: pointer; }
+  .classes button:active { background: #ffd166; }
+  .students { display: grid; grid-template-columns: repeat(auto-fill, minmax(30vmin, 1fr)); gap: 1.8vmin; }
+  .students button { display: flex; align-items: center; gap: 2vmin; text-align: left; padding: 2.6vmin 2.6vmin;
+                     border-radius: 2vmin; border: 0; background: #fff; box-shadow: 0 .4vmin 1.2vmin rgba(16,35,63,.1);
+                     font-family: inherit; cursor: pointer; color: inherit; }
+  .students button:active { background: #ffd166; }
+  .students.fit { flex: 1; min-height: 0; }
+  .students.fit button { padding: 0 1.6vw; min-height: 0; overflow: hidden; }
+  .students.fit .nm { font-size: min(6vmin, 3vw); white-space: nowrap; }
+  .students.fit .no { font-size: min(4.4vmin, 2.2vw); min-width: min(9vmin, 4.5vw); }
+  .students .nm { white-space: nowrap; }
+  .students .no { font-size: 3.6vmin; font-weight: 800; color: #fff; background: #10233f; border-radius: 1vmin;
+                  min-width: 7vmin; text-align: center; padding: .6vmin 0; }
+  .students .nm { font-size: 4.6vmin; font-weight: 800; }
+  .students button.done { background: #e3e8f0; color: #8a97ab; box-shadow: none; }
+  .students button.done .no { background: #a8b3c4; }
+  .students button.done .nm::after { content: '접수됨'; display: block; font-size: 2.6vmin; font-weight: 700; }
+  /* 확인 창 */
+  .modal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(16,35,63,.55); display: none; align-items: center; justify-content: center; z-index: 5; }
+  .modal.show { display: flex; }
+  .card { background: #fff; border-radius: 3vmin; padding: 4.5vmin 5vmin; width: min(92vw, 120vmin); text-align: center; }
+  .card .who { font-size: 4vmin; color: #5a6b86; font-weight: 700; }
+  .card .who b { display: block; font-size: 9vmin; color: #10233f; margin: 1vmin 0 3vmin; }
+  .card .q { font-size: 4.4vmin; font-weight: 800; margin-bottom: 2.5vmin; }
+  .card .q small { display: block; font-size: 2.8vmin; color: #5a6b86; font-weight: 600; margin-top: .6vmin; }
+  .people { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.6vmin; margin-bottom: 4vmin; }
+  .people button { font-size: 5vmin; font-weight: 800; padding: 3.5vmin 0; border-radius: 2vmin; border: .5vmin solid #cfd8e6;
+                   background: #fff; color: #10233f; font-family: inherit; cursor: pointer; }
+  .people button.wide { font-size: 3.6vmin; }
+  .people button.on { background: #10233f; border-color: #10233f; color: #fff; }
+  .actions { display: flex; gap: 2vmin; }
+  .actions button { flex: 1; font-size: 4.6vmin; font-weight: 800; padding: 3vmin 0; border-radius: 2vmin; border: 0;
+                    font-family: inherit; cursor: pointer; }
+  .actions .no { background: #e3e8f0; color: #13233f; }
+  .actions .yes { flex: 2; background: #e0532f; color: #fff; }
+  .actions .yes:disabled { background: #f0b4a4; }
+  .result .big { font-size: 8vmin; font-weight: 800; margin-bottom: 2vmin; }
+  .result .msg { font-size: 4.4vmin; line-height: 1.6; color: #34476a; }
+  .result .msg b { color: #e0532f; font-size: 6vmin; }
+  .ticket { display: flex; align-items: baseline; justify-content: center; gap: 1.5vmin; margin: 0 0 2.5vmin;
+            background: #fff4d6; border-radius: 2vmin; padding: 1.5vmin 0; }
+  .ticket span { font-size: 4.4vmin; font-weight: 800; color: #10233f; }
+  .msg .ticket b { font-size: 16vmin; line-height: 1; color: #e0532f; }
+  #conn { position: fixed; bottom: 0; left: 0; right: 0; background: #e0532f; color: #fff; text-align: center;
+          font-size: 3vmin; padding: 1vmin; display: none; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🎓 졸업사진 촬영 접수</h1>
+    <button id="backBtn" style="display:none">◀ 반 다시 고르기</button>
+  </header>
+  <main id="main"></main>
+
+  <div class="modal" id="confirm">
+    <div class="card">
+      <div class="who" id="who"></div>
+      <div class="q">함께 사진 찍는 사람은 모두 몇 명인가요?<small>학생 본인 포함 (예: 학생 + 엄마 + 아빠 = 3명)</small></div>
+      <div class="people" id="people"></div>
+      <div class="actions">
+        <button class="no" id="cancelBtn">취소</button>
+        <button class="yes" id="okBtn" disabled>인원을 골라 주세요</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="result">
+    <div class="card result">
+      <div class="big" id="resBig"></div>
+      <div class="msg" id="resMsg"></div>
+      <div class="actions" style="margin-top:4vmin"><button class="yes" id="resOk">확인</button></div>
+    </div>
+  </div>
+  <div id="conn">⚠ 인터넷 연결이 끊겼습니다. 접수가 되지 않으니 선생님께 알려 주세요.</div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  let st = null, cls = null, picked = null, people = 0, idleTimer = null, resTimer = null;
+
+  function resetIdle() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { closeAll(); cls = null; draw(); }, 45000);  // 45초 손대지 않으면 처음으로
+  }
+  document.addEventListener('pointerdown', resetIdle);
+
+  function closeAll() { $('confirm').classList.remove('show'); $('result').classList.remove('show'); }
+
+  function draw() {
+    if (!st) return;
+    const students = Object.values(st.students);
+    const main = $('main');
+    $('backBtn').style.display = cls === null ? 'none' : '';
+    if (!students.length) {
+      main.innerHTML = '<p class="guide">아직 명단이 없습니다. 선생님 화면에서 명단 엑셀을 불러와 주세요.</p>';
+      return;
+    }
+    if (cls === null) {
+      const classes = [...new Set(students.map(s => s.cls))].sort((a, b) => a - b);
+      // 반 수에 맞춰 칸을 나눠 화면을 꽉 채운다 (3반 → 3칸, 4반 → 2×2, 6반 → 3×2 …)
+      const n = classes.length, landscape = innerWidth >= innerHeight;
+      const cols = n <= 3 ? (landscape ? n : 1) : landscape ? Math.ceil(n / Math.ceil(n / 4)) : Math.ceil(n / Math.ceil(n / 2) );
+      const rows = Math.ceil(n / cols);
+      main.className = 'pickClass';
+      main.innerHTML = '<p class="guide">① 반을 눌러 주세요<small>접수 · 내 대기순서 확인</small></p>' +
+        `<div class="classes" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);">` +
+        classes.map(c => `<button data-cls="${c}" ${rows > 1 ? 'style="font-size:12vmin"' : ''}>${c}반</button>`).join('') + '</div>';
+      return;
+    }
+    const list = students.filter(s => s.cls === cls).sort((a, b) => a.num - b.num);
+    // 학생 수에 맞춰 칸을 나눠 화면을 꽉 채운다 (23명 → 가로 5칸 × 5줄)
+    const scols = innerWidth >= innerHeight ? (list.length > 30 ? 6 : 5) : 3;
+    const srows = Math.ceil(list.length / scols);
+    const fit = srows <= 7;   // 줄이 너무 많으면 꽉 채우지 않고 스크롤
+    main.className = fit ? 'pickClass' : '';
+    main.innerHTML = `<p class="guide">② ${cls}반 · 학생 이름을 눌러 주세요<small>이미 접수했다면 이름을 누르면 내 순서가 보여요</small></p>` +
+      `<div class="students${fit ? ' fit' : ''}" style="grid-template-columns:repeat(${scols},1fr);${fit ? `grid-template-rows:repeat(${srows},1fr)` : ''}">` +
+      list.map(s => `<button data-sid="${s.sid}" class="${st.teams[s.sid] ? 'done' : ''}"><span class="no">${s.num}</span><span class="nm">${esc(s.name)}</span></button>`).join('') +
+      '</div>';
+  }
+
+  $('main').addEventListener('click', e => {
+    const c = e.target.closest('[data-cls]');
+    if (c) { cls = +c.dataset.cls; draw(); return; }
+    const b = e.target.closest('[data-sid]');
+    if (!b) return;
+    const s = st.students[b.dataset.sid];
+    if (st.teams[s.sid]) { showStatus(s); return; }
+    picked = s; people = 0;
+    $('who').innerHTML = `${s.cls}반 ${s.num}번<b>${esc(s.name)}님</b>`;
+    drawPeople();
+    $('confirm').classList.add('show');
+  });
+
+  function drawPeople() {
+    $('people').innerHTML = [1, 2, 3, 4, 5].map(n =>
+      `<button data-n="${n}" class="${n === people ? 'on' : ''} ${n === 5 ? 'wide' : ''}">${n === 5 ? '5명 이상' : n + '명'}</button>`).join('');
+    $('okBtn').disabled = !people;
+    $('okBtn').textContent = people ? `${peopleText(people)} · 접수하기` : '인원을 골라 주세요';
+  }
+  $('people').addEventListener('click', e => {
+    const b = e.target.closest('[data-n]');
+    if (b) { people = +b.dataset.n; drawPeople(); }
+  });
+  $('cancelBtn').onclick = () => { $('confirm').classList.remove('show'); picked = null; };
+  $('backBtn').onclick = () => { cls = null; draw(); };
+
+  $('okBtn').onclick = async () => {
+    if (!picked || !people) return;
+    $('okBtn').disabled = true;
+    try {
+      const r = await call('grad_register', { p_sid: picked.sid, p_people: people });
+      $('confirm').classList.remove('show');
+      if (r.ok) {
+        st.teams[picked.sid] = { ticket: r.ticket };  // 화면 바로 반영
+        showResult('✅ 접수되었습니다',
+          `<div class="ticket"><span>대기번호</span><b>${r.ticket}</b><span>번</span></div>` +
+          `${picked.cls}반 ${esc(picked.name)}님 · ${peopleText(people)}<br>` +
+          (r.ahead ? `앞에 <b>${r.ahead}</b>팀이 기다리고 있습니다.<br>` : '곧 불러 드립니다.<br>') +
+          `대기실에서 기다리시면 화면과 방송으로 불러 드려요.`);
+        cls = null; draw();
+      } else {
+        showResult('접수하지 못했어요', esc(r.msg || '다시 시도해 주세요.'));
+      }
+    } catch (e) {
+      showResult('연결 오류', '인터넷에 연결되지 않았습니다.<br>접수가 되었는지 이름을 다시 눌러 확인해 주세요.');
+    }
+    picked = null;
+  };
+
+  // 이미 접수한 학생을 누르면 지금 순서를 보여 준다
+  function showStatus(s) {
+    const t = st.teams[s.sid] || {};
+    const head = `<div class="ticket"><span>대기번호</span><b>${t.ticket || '-'}</b><span>번</span></div>${s.cls}반 ${esc(s.name)}님<br>`;
+    const i = st.waiting.indexOf(s.sid);
+    let msg;
+    if (i >= 0) msg = i ? `앞에 <b>${i}</b>팀이 기다리고 있습니다.` : '<b>다음 차례</b>입니다. 곧 불러 드려요!';
+    else if (st.room.includes(s.sid)) msg = '<b>상담실</b>로 들어가 주세요.';
+    else if (st.shooting === s.sid) msg = '지금 <b>촬영 중</b>입니다.';
+    else if (st.done.includes(s.sid)) msg = '촬영을 마쳤습니다. 감사합니다!';
+    else msg = '접수되어 있습니다.';
+    showResult('🔎 내 순서', head + msg + '<br><small style="font-size:3vmin;color:#7f8ea6">잘못 접수되었으면 선생님께 말씀해 주세요.</small>');
+  }
+
+  function showResult(big, msg) {
+    $('resBig').textContent = big;
+    $('resMsg').innerHTML = msg;
+    $('result').classList.add('show');
+    clearTimeout(resTimer);
+    resTimer = setTimeout(() => $('result').classList.remove('show'), 6000);
+  }
+  $('resOk').onclick = () => $('result').classList.remove('show');
+
+  addEventListener('resize', () => { if (cls === null) draw(); });
+  keepAwake();
+  startPolling(r => { if (r.same) return; st = r.state; if (!$('confirm').classList.contains('show')) draw(); },
+               ok => { $('conn').style.display = ok ? 'none' : 'block'; });
+</script>
+</body>
+</html>

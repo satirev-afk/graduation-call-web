@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>들어가기 · 졸업사진 호출</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #10233f; color: #10233f;
+         min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  form { background: #fff; border-radius: 20px; padding: 28px; width: 100%; max-width: 420px; text-align: center; }
+  h1 { font-size: 28px; margin-bottom: 6px; }
+  p { color: #5a6b86; font-size: 16px; line-height: 1.5; margin-bottom: 18px; }
+  input { width: 100%; font-size: 30px; text-align: center; padding: 12px; border-radius: 12px; border: 2px solid #c9d3e3; font-family: inherit; margin-bottom: 8px; }
+  input::placeholder { font-size: 18px; }
+  #pad { display: none; grid-template-columns: repeat(3, 1fr); grid-gap: 10px; margin-top: 14px; }
+  button { font-family: inherit; cursor: pointer; border: 0; border-radius: 12px; font-weight: 800; }
+  #pad button { font-size: 28px; padding: 14px 0; background: #eef2f8; color: #10233f; }
+  #go { width: 100%; font-size: 22px; padding: 16px; margin-top: 14px; background: #e0532f; color: #fff; }
+  #go:disabled { opacity: .6; }
+  #err { color: #c43c1c; font-weight: 700; min-height: 24px; margin-top: 12px; }
+  a { color: #5a6b86; font-size: 15px; }
+</style>
+</head>
+<body>
+  <form id="f">
+    <h1 id="title"></h1>
+    <p id="guide"></p>
+    <input id="setup" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="설정번호 8자리" aria-label="설정번호" hidden>
+    <input id="pw" autocomplete="off" aria-label="비밀번호 또는 접속번호">
+    <input id="pw2" type="password" autocomplete="new-password" placeholder="새 비밀번호 한 번 더" aria-label="새 비밀번호 확인" hidden>
+    <div id="pad"></div>
+    <button id="go">들어가기</button>
+    <div id="err" role="alert"></div>
+    <a href="./">◀ 처음으로</a>
+  </form>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const names = { teacher: '🧑‍🏫 선생님', reception: '📝 접수', display: '📢 호출' };
+  const asked = new URLSearchParams(location.search).get('role');
+  const role = names[asked] ? asked : 'teacher', pw = $('pw');
+  $('title').textContent = names[role];
+  if (role === 'teacher') {
+    $('guide').textContent = '선생님 비밀번호를 입력해 주세요.';
+    pw.type = 'password'; pw.autocomplete = 'current-password'; pw.focus();
+  } else {
+    // 스탠바이미처럼 키보드가 불편한 기기는 숫자판을 눌러 넣는다
+    $('guide').textContent = '선생님 화면 오른쪽 위에 있는 접속번호 6자리를 눌러 주세요.';
+    pw.inputMode = 'numeric'; pw.maxLength = 6;
+    $('pad').style.display = 'grid';
+    $('pad').innerHTML = ['1','2','3','4','5','6','7','8','9','지움','0','←'].map(k => `<button type="button">${k}</button>`).join('');
+    $('pad').onclick = e => {
+      if (e.target.tagName !== 'BUTTON') return;
+      const k = e.target.textContent;
+      pw.value = k === '지움' ? '' : k === '←' ? pw.value.slice(0, -1) : (pw.value + k).slice(0, 6);
+    };
+  }
+  // 처음 한 번: 설정번호를 넣고 선생님 비밀번호를 정한다
+  let setup = false;
+  if (role === 'teacher') rpc('grad_status').then(r => {
+    if (!r.need_setup) return;
+    setup = true;
+    $('guide').textContent = 'Supabase 결과에 나온 설정번호를 넣고, 앞으로 쓸 비밀번호를 정해 주세요. (10자 이상)';
+    $('setup').hidden = false; $('pw2').hidden = false;
+    pw.placeholder = '새 비밀번호'; pw.autocomplete = 'new-password'; $('go').textContent = '비밀번호 정하기';
+    $('setup').focus();
+  }).catch(fail);
+  function fail(e) {
+    $('err').textContent = e.message === 'config' ? '아직 저장소(Supabase)가 연결되지 않았습니다.' : '서버에 연결하지 못했습니다. 인터넷을 확인해 주세요.';
+  }
+
+  $('f').onsubmit = async e => {
+    e.preventDefault();
+    if (setup && pw.value !== $('pw2').value) { $('err').textContent = '두 비밀번호가 다릅니다.'; return; }
+    $('go').disabled = true; $('err').textContent = '';
+    try {
+      const r = setup ? await rpc('grad_setup', { p_code: $('setup').value, p_password: pw.value })
+                      : await rpc('grad_login', { p_role: role, p_password: pw.value });
+      if (r.ok) { localStorage.setItem(KEY + role, r.token); location.replace(role + '.html'); return; }
+      $('err').textContent = r.msg;
+      if (!setup) pw.value = '';
+    } catch (x) { fail(x); }
+    $('go').disabled = false;
+  };
+</script>
+</body>
+</html>

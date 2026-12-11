@@ -1,0 +1,4 @@
+*.xlsx
+!sample.xlsx
+*.json
+*.sql

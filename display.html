@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko" data-role="display">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>호출 화면 · 졸업사진</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background: #10233f; color: #fff; overflow: hidden;
+    display: flex; flex-direction: column; padding: 3vmin;
+  }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  header h1 { font-size: 4vmin; font-weight: 700; color: #b9cbe6; }
+  header .clock { font-size: 4vmin; color: #b9cbe6; font-variant-numeric: tabular-nums; }
+  header, .call { margin-bottom: 3vmin; }
+  .call {
+    flex: 1.4; background: #fff; color: #10233f; border-radius: 3vmin;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    padding: 3vmin; text-align: center; transition: background .3s;
+  }
+  .call .label { font-size: 4.5vmin; font-weight: 700; color: #e0532f; margin-bottom: 2vmin; }
+  .call .names { display: flex; flex-wrap: wrap; justify-content: center; }
+  .call .name { margin: .5vmin 3vmin; font-size: 11vmin; font-weight: 800; line-height: 1.15; }
+  .call .name small { font-size: 6vmin; font-weight: 700; color: #4a5f80; margin-right: 1.5vmin; }
+  .call .name .tk { display: inline-block; background: #e0532f; color: #fff; border-radius: 2vmin;
+                    padding: 0 2.5vmin; margin-right: 2.5vmin; font-size: 9vmin; vertical-align: .5vmin; }
+  .call .name .tk:empty { display: none; }
+  .call .sub { font-size: 5vmin; font-weight: 700; margin-top: 2vmin; }
+  .call.many .name { font-size: 7.5vmin; }
+  .call.many .name .tk { font-size: 6.5vmin; }
+  .call.idle .name { font-size: 7vmin; color: #4a5f80; }
+  .call.flash { animation: flash 0.7s ease-in-out 4; }
+  @keyframes flash { 50% { background: #ffe58a; } }
+  .bottom { flex: 1; display: flex; min-height: 0; }
+  .next { flex: 3; margin-right: 3vmin; background: #1b3459; border-radius: 3vmin; padding: 2.5vmin 3.5vmin; overflow: hidden; }
+  .next h2, .count h2 { font-size: 3.8vmin; color: #b9cbe6; margin-bottom: 1.5vmin; font-weight: 700; }
+  .next ol { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1vmin 4vmin; }
+  .next li { font-size: 5vmin; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .next li b { display: inline-block; min-width: 9vmin; color: #ffd166; }
+  .next li b::after { content: '번'; font-size: 3vmin; margin-left: .3vmin; }
+  .next li small { font-size: 3.6vmin; color: #b9cbe6; margin-right: 1vmin; }
+  .count { flex: 1; background: #1b3459; border-radius: 3vmin; padding: 2.5vmin; text-align: center;
+           display: flex; flex-direction: column; justify-content: center; }
+  .count .num { font-size: 13vmin; font-weight: 800; color: #ffd166; line-height: 1; }
+  .count .unit { font-size: 4vmin; color: #b9cbe6; }
+  .empty { font-size: 4vmin; color: #7f96b8; }
+  #start {
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(16,35,63,.96); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; cursor: pointer; z-index: 10; text-align: center;
+  }
+  #start .big { font-size: 8vmin; font-weight: 800; }
+  #start .small { margin: 3vmin 0; font-size: 3.6vmin; color: #b9cbe6; line-height: 1.6; }
+  #start button { font-size: 6vmin; padding: 2vmin 8vmin; border-radius: 2vmin; border: 0;
+                  background: #ffd166; color: #10233f; font-weight: 800; font-family: inherit; }
+  /* 호출 순간 전체 화면 */
+  #pop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 8; background: #fff; color: #10233f; display: none;
+         flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4vmin; }
+  #pop.show { display: flex; animation: popflash 0.8s ease-in-out 5; }
+  @keyframes popflash { 50% { background: #ffe58a; } }
+  #pop .plabel { font-size: 6vmin; font-weight: 800; color: #e0532f; margin-bottom: 2vmin; }
+  #pop .pname { font-size: 22vmin; font-weight: 900; line-height: 1.1; white-space: nowrap; }
+  #pop .pname small { font-size: 10vmin; font-weight: 800; color: #4a5f80; margin-right: 2vmin; }
+  #pop .ptk { display: inline-block; font-size: 9vmin; background: #e0532f; color: #fff; border-radius: 2.5vmin;
+              padding: .5vmin 3vmin; margin-right: 3vmin; vertical-align: middle; }
+  #pop.many .pname { font-size: 15vmin; }
+  #pop.three .pname { font-size: 11vmin; }
+  #pop.many .ptk { font-size: 7vmin; }
+  #pop .psub { font-size: 9vmin; font-weight: 800; margin-top: 3vmin; }
+  #conn { position: fixed; bottom: 1.5vmin; right: 2vmin; font-size: 2.6vmin; color: #ff8a80; display: none; }
+  #novoice { position: fixed; left: 0; right: 0; bottom: 0; background: #e0532f; color: #fff; font-size: 2.8vmin;
+             font-weight: 700; text-align: center; padding: 1vmin; display: none; }
+  /* 세로로 세웠을 때 */
+  @media (orientation: portrait) {
+    .bottom { flex-direction: column; flex: 1.2; }
+    .next { margin: 0 0 3vmin; }
+    .next ol { grid-template-columns: 1fr; }
+    .call .name { font-size: 10vmin; }
+  }
+</style>
+</head>
+<body>
+  <header><h1>🎓 졸업사진 촬영 안내</h1><div class="clock" id="clock"></div></header>
+  <section class="call idle" id="call">
+    <div class="label" id="callLabel">잠시만 기다려 주세요</div>
+    <div class="names" id="callNames"><div class="name">접수 후 대기실에서 기다려 주세요</div></div>
+    <div class="sub" id="callSub"></div>
+  </section>
+  <section class="bottom">
+    <div class="next"><h2>곧 순서입니다 · 대기번호</h2><ol id="next"></ol></div>
+    <div class="count"><h2>대기 중</h2><div class="num" id="waitNum">0</div><div class="unit">팀</div></div>
+  </section>
+  <div id="start">
+    <div class="big">🔊 화면을 한 번 눌러 주세요</div>
+    <div class="small">눌러야 소리가 나옵니다(브라우저 규칙).<br>누르면 띵동 소리와 함께 시험 음성이 나옵니다.</div>
+    <button>소리 켜고 시작</button>
+  </div>
+  <div id="pop"><div class="plabel">📢 호출</div><div id="popNames"></div><div class="psub" id="popSub"></div></div>
+  <div id="novoice">이 기기에는 한국어 음성이 없어 이름을 읽지 못할 수 있습니다. 선생님 화면의 [이 기기에서도 소리]를 켜 주세요.</div>
+  <div id="conn">⚠ 인터넷 연결이 끊겼습니다. 다시 연결하는 중…</div>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const announcer = makeAnnouncer();
+  let lastSeq = null, ready = false, pending = [];
+
+  setInterval(() => {
+    const d = new Date();
+    $('clock').textContent = d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  }, 1000);
+
+  $('start').addEventListener('click', async () => {
+    $('start').style.display = 'none';
+    ready = true;
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    announcer.add({ texts: ['소리가 켜졌습니다.'], repeat: 1 });
+    pending.forEach(p => announcer.add(p));
+    pending = [];
+    // 목소리 목록은 늦게 준비되기도 해서 잠시 뒤에 확인한다
+    setTimeout(() => { $('novoice').style.display = koVoice() ? 'none' : 'block'; }, 3000);
+  });
+
+  // 같은 이름이 둘 이상일 때만 반을 붙인다 (예: 2반 김하늘)
+  let dupNames = new Set();
+  function nameHtml(s) {
+    return (dupNames.has(s.name) ? `<small>${s.cls}반</small>` : '') + esc(s.name);
+  }
+
+  // 호출될 때 화면 가득 이름 띄우기 (방송이 끝나고 최소 8초 유지)
+  let popShownAt = 0, popTimer = null;
+  function popShow(st, call) {
+    clearTimeout(popTimer);
+    const pop = $('pop');
+    if (call.sids.length) {
+      $('popNames').innerHTML = call.sids.map(sid => {
+        const s = st.students[sid] || { name: sid }, t = st.teams[sid] || {};
+        return `<div class="pname">${t.ticket != null ? `<span class="ptk">${t.ticket}번</span>` : ''}${nameHtml(s)}님</div>`;
+      }).join('');
+      $('popSub').textContent = '상담실로 들어오세요';
+    } else {
+      $('popNames').innerHTML = `<div class="pname" style="font-size:9vmin">${esc(call.texts.join(' '))}</div>`;
+      $('popSub').textContent = '';
+    }
+    pop.className = 'show' + (call.sids.length > 1 ? ' many' : '') + (call.sids.length > 2 ? ' three' : '');
+    popShownAt = Date.now();
+  }
+  function popHide() {
+    const wait = Math.max(0, 8000 - (Date.now() - popShownAt));
+    clearTimeout(popTimer);
+    popTimer = setTimeout(() => { $('pop').className = ''; }, wait);
+  }
+
+  function showCall(st, call) {
+    const box = $('call');
+    if (!call) {
+      box.className = 'call idle';
+      $('callLabel').textContent = '잠시만 기다려 주세요';
+      $('callNames').innerHTML = '<div class="name">접수 후 대기실에서 기다려 주세요</div>';
+      $('callSub').textContent = '';
+      return;
+    }
+    box.className = 'call';
+    if (call.sids.length) {
+      $('callLabel').textContent = '📢 호출';
+      box.classList.toggle('many', call.sids.length > 2);
+      $('callNames').innerHTML = call.sids.map(sid => {
+        const s = st.students[sid];
+        const t = st.teams[sid] || {};
+        return s ? `<div class="name"><span class="tk">${t.ticket || ''}</span>${nameHtml(s)}님</div>` : '';
+      }).join('');
+      $('callSub').textContent = '상담실로 들어오세요';
+    } else {
+      $('callLabel').textContent = '📢 안내';
+      $('callNames').innerHTML = `<div class="name" style="font-size:7vmin">${esc(call.texts.join(' '))}</div>`;
+      $('callSub').textContent = '';
+    }
+  }
+
+  function render(st) {
+    dupNames = new Set(st.dup);
+    const calls = st.calls || [];
+    const latest = calls.length ? calls[calls.length - 1] : null;
+    // 처음 열었을 때는 지난 호출을 다시 읽지 않는다
+    if (lastSeq === null) lastSeq = st.call_seq;
+    const fresh = calls.filter(c => c.seq > lastSeq);
+    lastSeq = st.call_seq;
+
+    // 큰 칸: 가장 최근 '사람 호출'. 아직 상담실에 없는 팀이면 비운다
+    const lastPeople = [...calls].reverse().find(c => c.sids.length);
+    const shown = latest && !latest.sids.length && fresh.includes(latest) ? latest : lastPeople;
+    const stillThere = shown && (!shown.sids.length ||
+      shown.sids.some(s => st.room.includes(s) || st.shooting === s));
+    showCall(st, stillThere ? shown : null);
+
+    fresh.forEach(c => {
+      const item = { texts: c.texts, repeat: st.settings.repeat || 1,
+                     onStart: () => popShow(st, c), onEnd: () => popHide() };
+      if (ready) announcer.add(item);
+      else { pending.push(item); popShow(st, c); setTimeout(popHide, 10000); }  // 소리를 안 켰어도 화면은 띄움
+    });
+
+    const next = st.waiting.slice(0, 8);
+    $('next').innerHTML = next.length
+      ? next.map(sid => { const s = st.students[sid] || {}, t = st.teams[sid] || {}; return `<li><b>${t.ticket || ''}</b>${nameHtml(s)}님</li>`; }).join('')
+      : '<li class="empty">기다리는 팀이 없습니다</li>';
+    $('waitNum').textContent = st.waiting_count;
+  }
+
+  keepAwake();
+  startPolling(r => { if (!r.same) render(r.state); }, ok => { $('conn').style.display = ok ? 'none' : 'block'; });
+</script>
+</body>
+</html>
