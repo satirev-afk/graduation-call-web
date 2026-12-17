@@ -1,5 +1,5 @@
 // 대기열 규칙. 선생님 화면이 계산해서 저장하고, 접수만 서버(grad_register)가 직접 처리한다.
-export const APP_VERSION = '3.3';
+export const APP_VERSION = '3.4';
 export const PEOPLE_MAX = 5;           // 5 = '5명 이상'
 const UNDO_MAX = 15;
 const UNDO_KEYS = ['teams', 'waiting', 'room', 'shooting', 'done'];
@@ -14,6 +14,9 @@ export const newState = () => ({
   students: {}, teams: {}, waiting: [], room: [], shooting: null, done: [],
   calls: [], call_seq: 0, settings: { ...DEFAULT_SETTINGS },
 });
+
+// 유치원은 반이 없다(반 = 0). 반이 있으면 '2반 ' 처럼 앞에 붙일 글자를 준다.
+export const clsText = s => (s && s.cls > 0 ? `${s.cls}반 ` : '');
 
 const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 const clamp = (v, lo, hi, dflt) => {
@@ -38,7 +41,7 @@ export class Queue {
 
   label(sid) {
     const s = this.s.students[sid];
-    return s ? `${s.cls}반 ${s.name}` : sid;
+    return s ? `${clsText(s)}${s.name}` : sid;
   }
 
   dupNames() {
@@ -52,8 +55,8 @@ export class Queue {
     const team = this.s.teams[sid] || {};
     const t = this.s.settings.template;
     // 같은 이름이 둘 이상일 때만 앞에 반을 붙인다
-    const name = !t.includes('{반}') && this.dupNames().includes(s.name) ? `${s.cls}반 ${s.name}` : s.name;
-    const v = { '{대기번호}': team.ticket ?? '', '{반}': s.cls, '{번호}': s.num, '{이름}': name };
+    const name = !t.includes('{반}') && this.dupNames().includes(s.name) ? `${clsText(s)}${s.name}` : s.name;
+    const v = { '{대기번호}': team.ticket ?? '', '{반}': s.cls || '', '{번호}': s.num, '{이름}': name };
     return t.replace(/\{대기번호\}|\{반\}|\{번호\}|\{이름\}/g, k => String(v[k]));
   }
 
@@ -180,9 +183,10 @@ export class Queue {
 
   setRoster(p) {
     const list = Array.isArray(p.students) ? p.students : [];
+    const kinder = this.s.kind === 'kinder';
     const students = {};
     for (const x of list.slice(0, 1000)) {
-      const cls = clamp(x && x.cls, 1, 99, null), num = clamp(x && x.num, 1, 999, null);
+      const cls = clamp(x && x.cls, kinder ? 0 : 1, kinder ? 0 : 99, null), num = clamp(x && x.num, 1, 999, null);
       const name = String((x && x.name) || '').trim().slice(0, 40);
       if (cls === null || num === null || !name) continue;
       const sid = `${cls}-${num}`;
@@ -195,8 +199,7 @@ export class Queue {
     const gone = Object.keys(s.teams).filter(x => !has(students, x));
     for (const x of gone) { this.detach(x); delete s.teams[x]; }
     this.undo = [];
-    s.settings.grade = clamp(p.grade, 1, 12, null);
-    if (p.grade == null) s.settings.grade = null;
+    s.settings.grade = kinder || p.grade == null ? null : clamp(p.grade, 1, 12, null);
     return { ok: true, count, removed: gone.length, grade: s.settings.grade,
              classes: [...new Set(Object.values(students).map(x => x.cls))].sort((a, b) => a - b) };
   }

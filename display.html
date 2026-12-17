@@ -84,7 +84,7 @@
 </style>
 </head>
 <body>
-  <header><h1>🎓 졸업사진 촬영 안내</h1><div class="clock" id="clock"></div></header>
+  <header><h1 id="title">🎓 졸업사진 촬영 안내</h1><div class="clock" id="clock"></div></header>
   <section class="call idle" id="call">
     <div class="label" id="callLabel">잠시만 기다려 주세요</div>
     <div class="names" id="callNames"><div class="name">접수 후 대기실에서 기다려 주세요</div></div>
@@ -128,7 +128,7 @@
   // 같은 이름이 둘 이상일 때만 반을 붙인다 (예: 2반 김하늘)
   let dupNames = new Set();
   function nameHtml(s) {
-    return (dupNames.has(s.name) ? `<small>${s.cls}반</small>` : '') + esc(s.name);
+    return (dupNames.has(s.name) && s.cls > 0 ? `<small>${s.cls}반</small>` : '') + esc(s.name);
   }
 
   // 호출될 때 화면 가득 이름 띄우기 (방송이 끝나고 최소 8초 유지)
@@ -183,6 +183,7 @@
 
   function render(st) {
     dupNames = new Set(st.dup);
+    $('title').textContent = st.kind === 'kinder' ? '🎓 유치원 졸업사진 촬영 안내' : '🎓 졸업사진 촬영 안내';
     const calls = st.calls || [];
     const latest = calls.length ? calls[calls.length - 1] : null;
     // 처음 열었을 때는 지난 호출을 다시 읽지 않는다

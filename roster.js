@@ -68,7 +68,8 @@ function cleanName(v) {
   return /^[가-힣\s]+$/.test(s) ? s.replace(/\s+/g, '') : s.replace(/\s+/g, ' ');
 }
 
-export async function readRoster(buf) {
+// kinder: 유치원 명단 — 반이 없고 이름만 있어도 된다. 번호는 엑셀에 적힌 순서대로 1번부터 매긴다.
+export async function readRoster(buf, kinder) {
   const out = [];
   for (const { title, rows } of await readSheets(buf)) {
     const tt = title.replace(/ /g, ''), gm = tt.match(/(\d+)학년/), cm = tt.match(/(\d+)반/);
@@ -78,7 +79,8 @@ export async function readRoster(buf) {
       if (labels.some(l => NAME.includes(l))) { head = labels; start = i + 1; break; }
     }
     let groups = [];
-    if (!head) groups = [{ name: 2, num: 1, cls: 0, grade: null }];   // 머리글이 없으면 반·번호·이름 순서
+    if (!head && kinder) groups = [{ name: 'auto', num: null, cls: null, grade: null }];  // 머리글이 없으면 글자가 든 첫 칸이 이름
+    else if (!head) groups = [{ name: 2, num: 1, cls: 0, grade: null }];   // 머리글이 없으면 반·번호·이름 순서
     else {
       let lo = 0;
       head.forEach((l, j) => {
@@ -94,8 +96,12 @@ export async function readRoster(buf) {
     }
     for (const row of rows.slice(start)) for (const g of groups) {
       const cell = k => (g[k] === null || row[g[k]] === undefined ? null : row[g[k]]);
-      const name = cell('name');
-      if (name === null || !String(name).trim()) continue;
+      const name = g.name === 'auto' ? row.find(c => typeof c === 'string' && /^[가-힣]{2,5}$/.test(c.replace(/\s/g, ''))) : cell('name');
+      if (name == null || !String(name).trim()) continue;
+      if (kinder) {
+        out.push({ grade: null, cls: 0, num: out.length + 1, name: cleanName(name) });   // 엑셀에 적힌 순서대로
+        continue;
+      }
       const cls = g.cls !== null ? digits(cell('cls')) : cm ? +cm[1] : null, num = digits(cell('num'));
       const grade = g.grade !== null ? digits(cell('grade')) : gm ? +gm[1] : null;
       if (cls === null || num === null) continue;

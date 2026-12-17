@@ -18,6 +18,9 @@
   #resetBtn { background: transparent; color: #fff; border: 1px solid #5f7699; border-radius: 8px; padding: 7px 12px; font-size: 14px; font-weight: 700; white-space: nowrap; }
   #resetBtn:hover { background: #1f3a61; }
   header .sp { flex: 1; }
+  .kind { display: flex; border: 1px solid #5f7699; border-radius: 9px; overflow: hidden; }
+  .kind button { background: transparent; color: #b9cbe6; border: 0; padding: 7px 14px; font-size: 15px; font-weight: 800; }
+  .kind button.on { background: #ffd166; color: #10233f; }
   header .addr { font-size: 13px; color: #b9cbe6; text-align: right; line-height: 1.5; }
   header .addr b { color: #fff; user-select: all; }
   header .addr b.code { color: #ffd166; font-size: 17px; letter-spacing: 1px; }
@@ -103,6 +106,9 @@
 <body>
   <header>
     <h1>🎓 졸업사진 호출 · 선생님</h1>
+    <div class="kind" title="고르면 접수·호출 화면도 저절로 바뀝니다. 명단과 기록은 따로 보관됩니다.">
+      <button data-kind="elem">🏫 초등</button><button data-kind="kinder">🧸 유치원</button>
+    </div>
     <div class="stats" id="stats"></div>
     <button id="resetBtn" data-a="reset" title="명단은 남기고 접수·호출 기록을 지워 대기번호 1번부터 다시 시작합니다">🔄 초기화</button>
     <div class="sp"></div>
@@ -223,9 +229,11 @@
       return r;
     } catch (e) { toast('서버와 연결되지 않았습니다'); }
   }
-  const S = sid => st.students[sid] || { cls: '?', num: '?', name: sid };
+  const S = sid => st.students[sid] || { cls: 0, num: '?', name: sid };
+  const cl = s => (s.cls > 0 ? `${s.cls}반 ` : '');      // 유치원은 반이 없다
+  const isKinder = () => st.kind === 'kinder';
   const tk = sid => (st.teams[sid] || {}).ticket;
-  const who = sid => { const s = S(sid); return `<span class="tk">${tk(sid) ?? ''}</span><small>${s.cls}반 ${s.num}번</small>${esc(s.name)}`; };
+  const who = sid => { const s = S(sid); return `<span class="tk">${tk(sid) ?? ''}</span><small>${cl(s)}${s.num}번</small>${esc(s.name)}`; };
   const pp = sid => peopleText((st.teams[sid] || {}).people || 1);
 
   function render() {
@@ -233,6 +241,8 @@
     const nTeams = Object.keys(st.teams).length, nStu = Object.keys(st.students).length;
     $('stats').innerHTML = `접수 <b>${nTeams}</b> · 완료 <b>${st.done.length}</b> · 남음 <b>${st.waiting.length + st.room.length + (st.shooting ? 1 : 0)}</b> · 미접수 <b>${nStu - nTeams}</b>`;
     $('roomSize').textContent = st.settings.room_size;
+    document.querySelectorAll('[data-kind]').forEach(b => b.classList.toggle('on', b.dataset.kind === (st.kind || 'elem')));
+    document.title = `선생님 · ${isKinder() ? '유치원' : '초등'} 졸업사진 호출`;
 
     $('shooting').innerHTML = st.shooting
       ? `<div class="slot shoot"><div class="nm">${who(st.shooting)}</div><span class="pp">${pp(st.shooting)}</span>
@@ -287,7 +297,7 @@
       let html = '';
       let cur = null;
       rest.forEach(s => {
-        if (s.cls !== cur) { if (cur !== null) html += '</div>'; cur = s.cls; html += `<div class="clsTitle">${s.cls}반 (${rest.filter(x => x.cls === s.cls).length}명)</div><div class="chips">`; }
+        if (s.cls !== cur) { if (cur !== null) html += '</div>'; cur = s.cls; html += `<div class="clsTitle">${s.cls > 0 ? s.cls + '반' : '유치원'} (${rest.filter(x => x.cls === s.cls).length}명)</div><div class="chips">`; }
         html += `<button class="chip" data-a="register" data-sid="${s.sid}">${s.num} ${esc(s.name)}</button>`;
       });
       if (cur !== null) html += '</div>';
@@ -302,10 +312,12 @@
       if (document.activeElement && document.activeElement.id === 'tpl') return;  // 문구 고치는 중
       const s = st.settings;
       side.innerHTML = `<div class="set">
-        <label>명단 (현재 ${s.grade ? s.grade + '학년 ' : ''}${Object.keys(st.students).length}명)</label>
+        <label>${isKinder() ? '유치원' : '초등'} 명단 (현재 ${s.grade ? s.grade + '학년 ' : ''}${Object.keys(st.students).length}명)</label>
         <button class="btn primary" data-a="upload">📂 명단 엑셀 불러오기</button>
         <a class="btn" href="sample.xlsx" download="명단_양식.xlsx" style="display:inline-block;text-decoration:none">명단 양식 내려받기</a>
-        <div class="hint">엑셀 파일은 이 기기 안에서만 읽고, 고른 학년의 <b>반 · 번호 · 이름</b>만 서버에 올립니다. 한 시트에 반이 옆으로 나란히 있어도 되고, 학년별 시트가 있는 명렬표면 불러올 때 학년을 물어봅니다.</div>
+        <div class="hint">${isKinder()
+          ? '유치원은 <b>이름</b> 열만 있으면 됩니다(머리글 "이름" 또는 "성명"). 엑셀에 적힌 순서대로 번호를 매기고, 이름만 서버에 올립니다.'
+          : '엑셀 파일은 이 기기 안에서만 읽고, 고른 학년의 <b>반 · 번호 · 이름</b>만 서버에 올립니다. 한 시트에 반이 옆으로 나란히 있어도 되고, 학년별 시트가 있는 명렬표면 불러올 때 학년을 물어봅니다.'}</div>
 
         <label>상담실에서 기다리는 팀 수</label>
         <div class="num">${[0,1,2,3].map(n => `<button class="btn ${n === s.room_size ? 'on' : ''}" data-a="roomSize" data-n="${n}">${n}</button>`).join('')}</div>
@@ -359,13 +371,13 @@
       case 'down': return run('shift', { sid, delta: 1 });
       case 'back3': return run('shift', { sid, delta: 3 }, `${s.name}님을 3칸 뒤로 보냈습니다`);
       case 'callNow': return run('move', { sid, to: 'room' }, `${s.name}님을 상담실로 호출했습니다`);
-      case 'cancel': if (confirm(`${s.cls}반 ${s.name}님 접수를 취소할까요?`)) run('cancel', { sid }, '접수를 취소했습니다'); return;
+      case 'cancel': if (confirm(`${cl(s)}${s.name}님 접수를 취소할까요?`)) run('cancel', { sid }, '접수를 취소했습니다'); return;
       case 'recall': return run('recall', { sid }, '다시 불렀습니다');
       case 'shoot': return run('move', { sid, to: 'shooting' });
       case 'toWaitFront': return run('move', { sid, to: 'waiting', index: 0 }, `${s.name}님을 대기실 맨 앞으로 옮겼습니다`);
       case 'done': return step('move', { sid, to: 'done' });
       case 'register': {
-        const n = prompt(`${s.cls}반 ${s.num}번 ${s.name}님 — 촬영 인원(1~4, 5명 이상은 5)`, '3');
+        const n = prompt(`${cl(s)}${s.num}번 ${s.name}님 — 촬영 인원(1~4, 5명 이상은 5)`, '3');
         if (n === null) return;
         const k = Math.max(1, Math.min(5, parseInt(n) || 1));
         return run('register', { sid, people: k }, `${s.name}님 접수 (${peopleText(k)})`);
@@ -396,6 +408,23 @@
     }
   });
 
+  // 초등 ↔ 유치원
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-kind]');
+    if (!b || !st || b.dataset.kind === (st.kind || 'elem')) return;
+    const name = b.dataset.kind === 'kinder' ? '유치원' : '초등';
+    if (!confirm(`${name} 졸업사진으로 바꿀까요?\n\n접수·호출 화면도 ${name}으로 바뀝니다.\n지금 명단과 접수 기록은 지워지지 않고 따로 보관됩니다.`)) return;
+    try {
+      await line;                                   // 하던 저장이 끝난 뒤에 바꾼다
+      const r = await call('grad_kind', { p_kind: b.dataset.kind });
+      if (!r.ok) return toast(r.msg || '바꾸지 못했습니다');
+      tab = 'notyet'; $('side').innerHTML = ''; lastSeq = null;
+      poll.refresh(); toast(`${name} 졸업사진으로 바꿨습니다`);
+    } catch (x) {
+      toast(x.message === 'http 404' ? 'Supabase에서 새 SQL을 먼저 실행해 주세요.' : '서버에 연결하지 못했습니다');
+    }
+  });
+
   $('pwCancel').onclick = () => $('pwBox').close();
   $('pwForm').onsubmit = async e => {
     e.preventDefault();
@@ -418,8 +447,8 @@
     let r;
     try {
       const { readRoster } = await import('./roster.js');
-      const all = await readRoster(await f.arrayBuffer());
-      if (!all.length) return toast('명단을 찾지 못했습니다. 반·번호·이름(성명) 열이 있는지 확인해 주세요.');
+      const all = await readRoster(await f.arrayBuffer(), isKinder());
+      if (!all.length) return toast(isKinder() ? '명단을 찾지 못했습니다. 이름(성명) 열이 있는지 확인해 주세요.' : '명단을 찾지 못했습니다. 반·번호·이름(성명) 열이 있는지 확인해 주세요.');
       const grades = [...new Set(all.map(s => s.grade).filter(g => g !== null))].sort((a, b) => a - b);
       let grade = grades.length === 1 ? grades[0] : null, pick = all;
       if (grades.length > 1) {   // 여러 학년이 들어 있는 명렬표
@@ -432,7 +461,7 @@
       }
       r = await act('roster', { grade, students: pick.map(s => ({ cls: s.cls, num: s.num, name: s.name })) });
     } catch (e) { return toast('명단을 올리지 못했습니다. 엑셀 파일(.xlsx)과 인터넷 연결을 확인해 주세요.'); }
-    if (r.ok) { toast(`${r.grade ? r.grade + '학년 ' : ''}명단 ${r.count}명 (${r.classes.join(', ')}반)을 불러왔습니다`); tab = 'notyet'; $('side').innerHTML = ''; }
+    if (r.ok) { toast(isKinder() ? `유치원 명단 ${r.count}명을 불러왔습니다` : `${r.grade ? r.grade + '학년 ' : ''}명단 ${r.count}명 (${r.classes.join(', ')}반)을 불러왔습니다`); tab = 'notyet'; $('side').innerHTML = ''; }
     else toast(r.msg);
     poll.refresh();
   });
