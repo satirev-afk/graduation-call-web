@@ -281,7 +281,7 @@
 
   function renderAddr() {
     const n = (k, name) => st.devices[k] ? `${name} ${st.devices[k]}대 연결됨` : `<span class="off">${name} 연결 안 됨</span>`;
-    $('addr').innerHTML = `접수·호출 접속번호 <b class="code">${st.code}</b> · 주소 <b>${(location.host + location.pathname).replace('teacher.html', '')}</b><br>${n('reception', '접수')} · ${n('display', '호출')}`;
+    $('addr').innerHTML = `접수·호출 접속번호 <b class="code">${st.code}</b> · 주소 <b>${location.host}</b><br>${n('reception', '접수')} · ${n('display', '호출')}`;
   }
 
   function renderSide() {
