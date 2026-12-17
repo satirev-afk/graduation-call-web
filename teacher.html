@@ -293,7 +293,7 @@
         .sort((a, b) => a.cls - b.cls || a.num - b.num);
       if (!Object.keys(st.students).length) { side.innerHTML = '<div class="empty-msg">명단이 없습니다. [설정·명단] 탭에서 엑셀을 불러오세요.</div>'; return; }
       // 검색칸은 다시 만들지 않는다(한글 입력이 끊기지 않도록)
-      if (!$('search')) side.innerHTML = `<input class="search" id="search" placeholder="이름 찾기 (누르면 선생님이 대신 접수)"><div id="notyetList"></div>`, $('search').value = search;
+      if (!$('search')) side.innerHTML = `<input class="search" id="search" placeholder="이름 찾기 (누르면 바로 4명으로 접수)"><div id="notyetList"></div>`, $('search').value = search;
       let html = '';
       let cur = null;
       rest.forEach(s => {
@@ -376,12 +376,9 @@
       case 'shoot': return run('move', { sid, to: 'shooting' });
       case 'toWaitFront': return run('move', { sid, to: 'waiting', index: 0 }, `${s.name}님을 대기실 맨 앞으로 옮겼습니다`);
       case 'done': return step('move', { sid, to: 'done' });
-      case 'register': {
-        const n = prompt(`${cl(s)}${s.num}번 ${s.name}님 — 촬영 인원(1~4, 5명 이상은 5)`, '3');
-        if (n === null) return;
-        const k = Math.max(1, Math.min(5, parseInt(n) || 1));
-        return run('register', { sid, people: k }, `${s.name}님 접수 (${peopleText(k)})`);
-      }
+      // 선생님이 누르면 묻지 않고 바로 4명으로 접수 (인원은 대기실 목록에서 바꿀 수 있음)
+      case 'register':
+        return run('register', { sid, people: 4 }, `${s.name}님 접수 (4명) · 인원은 대기실에서 바꿀 수 있습니다`);
       case 'upload': return $('fileIn').click();
       case 'roomSize': return run('settings', { room_size: +b.dataset.n });
       case 'repeat': return run('settings', { repeat: +b.dataset.n });
