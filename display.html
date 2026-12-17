@@ -100,7 +100,7 @@
     <button>소리 켜고 시작</button>
   </div>
   <div id="pop"><div class="plabel">📢 호출</div><div id="popNames"></div><div class="psub" id="popSub"></div></div>
-  <div id="novoice">이 기기에는 한국어 음성이 없어 이름을 읽지 못할 수 있습니다. 선생님 화면의 [이 기기에서도 소리]를 켜 주세요.</div>
+  <div id="novoice">이름을 소리로 읽지 못했습니다. 인터넷 연결을 확인하거나, 선생님 화면의 [이 기기에서도 소리]를 켜 주세요.</div>
   <div id="conn">⚠ 인터넷 연결이 끊겼습니다. 다시 연결하는 중…</div>
 <script src="config.js"></script>
 <script src="common.js"></script>
@@ -118,12 +118,14 @@
     $('start').style.display = 'none';
     ready = true;
     if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    unlockAudio();
     announcer.add({ texts: ['소리가 켜졌습니다.'], repeat: 1 });
     pending.forEach(p => announcer.add(p));
     pending = [];
-    // 목소리 목록은 늦게 준비되기도 해서 잠시 뒤에 확인한다
-    setTimeout(() => { $('novoice').style.display = koVoice() ? 'none' : 'block'; }, 3000);
   });
+  // 기기 목소리·구글·번호 파일 모두 안 되면 안내를 띄운다 (다음에 읽히면 숨김)
+  document.addEventListener('speechfail', () => { $('novoice').style.display = 'block'; });
+  document.addEventListener('speechok', () => { $('novoice').style.display = 'none'; });
 
   // 같은 이름이 둘 이상일 때만 반을 붙인다 (예: 2반 김하늘)
   let dupNames = new Set();
@@ -131,8 +133,9 @@
     return (dupNames.has(s.name) && s.cls > 0 ? `<small>${s.cls}반</small>` : '') + esc(s.name);
   }
 
-  // 호출될 때 화면 가득 이름 띄우기 (방송이 끝나고 최소 8초 유지)
-  let popShownAt = 0, popTimer = null;
+  // 호출될 때 화면 가득 이름 띄우기 (3초만 보이고 사라짐. 아래 큰 칸에는 계속 남아 있음)
+  const POP_MS = 3000;
+  let popTimer = null;
   function popShow(st, call) {
     clearTimeout(popTimer);
     const pop = $('pop');
@@ -147,12 +150,7 @@
       $('popSub').textContent = '';
     }
     pop.className = 'show' + (call.sids.length > 1 ? ' many' : '') + (call.sids.length > 2 ? ' three' : '');
-    popShownAt = Date.now();
-  }
-  function popHide() {
-    const wait = Math.max(0, 8000 - (Date.now() - popShownAt));
-    clearTimeout(popTimer);
-    popTimer = setTimeout(() => { $('pop').className = ''; }, wait);
+    popTimer = setTimeout(() => { $('pop').className = ''; }, POP_MS);
   }
 
   function showCall(st, call) {
@@ -199,10 +197,9 @@
     showCall(st, stillThere ? shown : null);
 
     fresh.forEach(c => {
-      const item = { texts: c.texts, repeat: st.settings.repeat || 1,
-                     onStart: () => popShow(st, c), onEnd: () => popHide() };
+      const item = { texts: c.texts, repeat: st.settings.repeat || 1, onStart: () => popShow(st, c) };
       if (ready) announcer.add(item);
-      else { pending.push(item); popShow(st, c); setTimeout(popHide, 10000); }  // 소리를 안 켰어도 화면은 띄움
+      else { pending.push(item); popShow(st, c); }  // 소리를 안 켰어도 화면은 띄움
     });
 
     const next = st.waiting.slice(0, 8);

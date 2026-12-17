@@ -85,11 +85,15 @@ function chime() {
     } catch (e) { resolve(); }
   });
 }
-function koVoice() {
-  if (!('speechSynthesis' in window)) return null;
+// 한국어 목소리 순서: 엣지 자연스러운 목소리 → 기기에 깔린 목소리 → 그 밖(구글 인터넷 목소리 등)
+// 구글 인터넷 목소리는 학교망에서 막히거나 말없이 끊기는 일이 있어 뒤로 둔다
+function koVoices() {
+  if (!('speechSynthesis' in window)) return [];
   const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang));
-  return vs.find(v => /google|heami|sunhi|yuna|neural|online/i.test(v.name)) || vs[0] || null;
+  const rank = v => (/natural/i.test(v.name) ? 0 : v.localService ? 1 : 2);
+  return vs.slice().sort((a, b) => rank(a) - rank(b));
 }
+function koVoice() { return koVoices()[0] || null; }
 // 음성이 '1번'을 '한번'으로 읽지 않게, 읽을 때만 번호와 반을 한글로 바꾼다 (1번 → 일번, 12번 → 십이번)
 function readNumber(n) {
   const d = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'], u = ['', '십', '백', '천'];
@@ -103,21 +107,93 @@ function readNumber(n) {
 }
 const forSpeech = text => text.replace(/(\d+)\s*(번|반)/g, (m, n, w) => readNumber(n) + w);
 
-function speak(text) {
-  text = forSpeech(text);
+let lastUtter = null; // 크롬이 읽는 도중 지워 버려 소리가 끊기는 일을 막으려고 붙잡아 둔다
+function speakOnce(text, voice) {
   return new Promise(resolve => {
-    if (!('speechSynthesis' in window)) return resolve(false);
     const u = new SpeechSynthesisUtterance(text);
-    const v = koVoice();
-    if (v) u.voice = v;
+    if (voice) u.voice = voice;
     u.lang = 'ko-KR'; u.rate = 0.9; u.pitch = 1; u.volume = 1;
-    let done = false;
+    lastUtter = u;
+    let done = false, started = false, t0 = 0;
     const fin = ok => { if (!done) { done = true; resolve(ok); } };
-    u.onend = () => fin(true);
-    u.onerror = () => fin(false);
+    u.onstart = () => { started = true; t0 = Date.now(); };
+    // 목소리가 있다고 해 놓고 소리 없이 바로 '끝'이라고 하는 기기가 있다 → 그건 실패로 본다
+    u.onend = () => fin(started && Date.now() - t0 > 400);
+    u.onerror = e => fin(!!(e && /interrupted|canceled/.test(e.error)) && started);
+    // 3초 안에 읽기 시작을 안 하면 실패로 본다 (목소리가 없거나 막힌 경우)
+    setTimeout(() => { if (!started && !done) { speechSynthesis.cancel(); fin(false); } }, 3000);
     setTimeout(() => fin(true), 4000 + text.length * 250);  // 끝 알림이 안 오는 브라우저 대비
-    speechSynthesis.speak(u);
+    // 크롬이 멈춘 상태로 남아 아무것도 안 읽는 일이 있어 먼저 비우고 깨운다
+    speechSynthesis.cancel();
+    speechSynthesis.resume();
+    setTimeout(() => speechSynthesis.speak(u), 50);
   });
+}
+// ---- 목소리가 없는 기기(스탠바이미 등): 소리 파일을 받아서 튼다 ----
+// 1) 구글 음성 파일(이름까지 읽음)  2) 막히면 사이트에 넣어 둔 '대기번호 ○번' 파일(이름 없이)
+const player = new Audio();
+player.preload = 'auto';
+// 첫 화면을 누를 때 한 번 소리를 내 두어야 나중에도 브라우저가 틀어 준다
+function unlockAudio() {
+  try {
+    player.src = 'sounds/silence.wav';
+    const p = player.play();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+function playUrl(url, maxMs) {
+  return new Promise(resolve => {
+    let done = false, started = false;
+    const fin = ok => {
+      if (done) return;
+      done = true;
+      player.onended = player.onerror = player.onplaying = null;
+      resolve(ok);
+    };
+    player.onplaying = () => { started = true; };
+    player.onended = () => fin(true);
+    player.onerror = () => fin(false);
+    setTimeout(() => { if (!started) { player.pause(); fin(false); } }, 6000); // 6초 안에 못 받으면 실패
+    setTimeout(() => fin(started), maxMs || 20000);
+    player.src = url;
+    const p = player.play();
+    if (p && p.catch) p.catch(() => fin(false));
+  });
+}
+let googleOffUntil = 0; // 구글이 막히면 5분 동안은 바로 번호 파일로
+async function speakGoogle(text) {
+  if (Date.now() < googleOffUntil) return false;
+  const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&ttsspeed=0.9&q=' +
+    encodeURIComponent(text.slice(0, 190));
+  const ok = await playUrl(url, 4000 + text.length * 300);
+  if (!ok) googleOffUntil = Date.now() + 5 * 60 * 1000;
+  return ok;
+}
+// '대기번호 12번'을 찾아 미리 만든 파일로 읽는다. 이름은 읽지 못하고 화면에만 나온다
+async function speakClips(text) {
+  const m = text.match(/(\d+)\s*번/);
+  const n = m ? +m[1] : 0;
+  let ok = false;
+  if (n >= 1 && n <= 199) ok = await playUrl('sounds/n' + n + '.wav', 6000);
+  if (/상담실/.test(text)) ok = (await playUrl('sounds/come.wav', 6000)) || ok;
+  else if (/켜졌/.test(text)) ok = await playUrl('sounds/on.wav', 6000);
+  return ok;
+}
+let synthBroken = false; // 이 기기의 읽기 기능이 실패하면 다음부터는 소리 파일로
+const spoke = () => { document.dispatchEvent(new Event('speechok')); return true; };
+async function speak(text) {
+  const said = forSpeech(text);
+  // 1) 기기에 한국어 목소리가 있으면 그것으로 (선생님 PC 등). 안 되면 다른 한국어 목소리로 한 번 더
+  if (!synthBroken) {
+    const tries = koVoices().slice(0, 2);
+    for (const v of tries) if (await speakOnce(said, v)) return spoke();
+    if (tries.length) synthBroken = true;
+  }
+  // 2) 구글 음성 파일  3) 번호만 읽는 파일
+  if (await speakGoogle(said)) return spoke();
+  if (await speakClips(text)) return spoke();
+  document.dispatchEvent(new Event('speechfail'));
+  return false;
 }
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => koVoice();
 
