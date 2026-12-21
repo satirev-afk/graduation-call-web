@@ -27,6 +27,8 @@
   header .addr .off { color: #ff9c86; }
   #nextBtn:disabled { opacity: .6; }
   #conn { background: #e0532f; color: #fff; text-align: center; padding: 6px; display: none; }
+  #newver { background: #2f6fe0; color: #fff; text-align: center; padding: 8px; display: none; font-weight: 700; }
+  #newver button { margin-left: 10px; padding: 4px 14px; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
   .wrap { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 14px; padding: 14px; min-height: 0; }
   .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
   .panel { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 2px 6px rgba(16,35,63,.08); }
@@ -114,6 +116,7 @@
     <div class="sp"></div>
     <div class="addr" id="addr"></div>
   </header>
+  <div id="newver">🆕 화면이 새로 바뀌었습니다. 새로고침해야 바뀐 기능이 적용됩니다. <button onclick="location.reload()">새로고침</button></div>
   <div id="conn">⚠ 인터넷 연결이 끊겼습니다. 다시 연결하는 중… 휴대폰 등 다른 기기에서 선생님으로 로그인하면 이어서 진행할 수 있습니다.</div>
   <div class="wrap">
     <!-- 왼쪽: 지금 상황 + 버튼 -->
@@ -182,6 +185,15 @@
   const queueModule = import('./queue.js');
   let appVersion = '';
   queueModule.then(m => { appVersion = m.APP_VERSION; });
+  // 켜 둔 화면은 예전 버전 그대로 돌아가므로, 사이트에 새 버전이 올라오면 알려 준다 (2분마다 확인)
+  async function checkNewVersion() {
+    try {
+      const t = await (await fetch('queue.js?t=' + Date.now(), { cache: 'no-store' })).text();
+      const m = t.match(/APP_VERSION = '([\d.]+)'/);
+      if (appVersion && m && m[1] !== appVersion) $('newver').style.display = 'block';
+    } catch (e) {}
+  }
+  setInterval(checkNewVersion, 2 * 60 * 1000);
   let st = null, tab = 'notyet', search = '', localSound = localStorage.getItem('localSound') === '1', lastSeq = null;
   const announcer = makeAnnouncer();
 
@@ -250,7 +262,7 @@
       : `<div class="slot empty">비어 있음 — [다음]을 누르면 채워집니다</div>`;
 
     let room = st.room.map(sid => `<div class="slot room"><div class="nm">${who(sid)}</div><span class="pp">${pp(sid)}</span>
-        <div class="mini"><button data-a="recall" data-sid="${sid}">🔊</button><button data-a="shoot" data-sid="${sid}">촬영</button><button data-a="toWaitFront" data-sid="${sid}">대기실로</button></div></div>`).join('');
+        <div class="mini"><button data-a="recall" data-sid="${sid}">🔊</button><button data-a="shoot" data-sid="${sid}">촬영</button><button data-a="toWaitBack" data-sid="${sid}" title="대기실 맨 뒤로 보냅니다">대기실 맨뒤로</button></div></div>`).join('');
     for (let i = st.room.length; i < st.settings.room_size; i++) room += `<div class="slot empty">빈자리</div>`;
     $('room').innerHTML = room || '<div class="slot empty">상담실 대기 없음(설정 0팀)</div>';
 
@@ -375,6 +387,7 @@
       case 'recall': return run('recall', { sid }, '다시 불렀습니다');
       case 'shoot': return run('move', { sid, to: 'shooting' });
       case 'toWaitFront': return run('move', { sid, to: 'waiting', index: 0 }, `${s.name}님을 대기실 맨 앞으로 옮겼습니다`);
+      case 'toWaitBack': return run('move', { sid, to: 'waiting' }, `${s.name}님을 대기실 맨 뒤로 옮겼습니다`);
       case 'done': return step('move', { sid, to: 'done' });
       // 선생님이 누르면 묻지 않고 바로 4명으로 접수 (인원은 대기실 목록에서 바꿀 수 있음)
       case 'register':
