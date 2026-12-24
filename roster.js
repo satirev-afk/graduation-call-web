@@ -2,6 +2,9 @@
 // 읽는 규칙은 로컬판 server.py 의 parse_roster() 와 같다.
 const NAME = ['이름', '성명', '학생명', '학생이름'], NUM = ['번호', '번', '출석번호'], CLS = ['반', '학반', '학급'], GRADE = ['학년'];
 
+const REP = ['대표자', '대표', '대표자이름', '대표자명', '대표자성명', '대표이름', '팀대표', '단체대표', ...NAME];
+const NOT_MEMBER = /번호|순번|연락|전화|비고|시간|학년|날짜|메모|관계|^반$/;
+
 async function unzip(buf) {
   const v = new DataView(buf), td = new TextDecoder(), files = {};
   let e = buf.byteLength - 22;
@@ -66,6 +69,33 @@ function cleanName(v) {
   const s = String(v).trim(), m = s.match(/\(([가-힣]{2,5})\)/);
   if (m) return m[1];
   return /^[가-힣\s]+$/.test(s) ? s.replace(/\s+/g, '') : s.replace(/\s+/g, ' ');
+}
+
+// 단체 명단: 대표자 열 오른쪽에 있는 이름은 모두 같이 찍는 사람이다.
+// 한 칸에 쉼표로 여러 명을 적어도, 옆 칸으로 나눠 적어도, 대표자 칸을 비우고 아래 줄에 이어 적어도 된다.
+export async function readTeams(buf) {
+  const { splitNames } = await import('./queue.js');
+  const out = [];
+  for (const { rows } of await readSheets(buf)) {
+    let head = null, start = 0, rep = 0;
+    for (let i = 0; i < Math.min(15, rows.length) && !head; i++) {
+      const labels = rows[i].map(c => (c == null ? '' : String(c).replace(/\s|\(.*?\)/g, '')));
+      const j = labels.findIndex(l => REP.includes(l));
+      if (j >= 0) { head = labels; start = i + 1; rep = j; }
+    }
+    let cur = null;
+    for (const row of rows.slice(start)) {
+      // 머리글이 없으면 글자가 든 첫 칸이 대표자
+      const at = head ? rep : row.findIndex(c => typeof c === 'string' && /[가-힣A-Za-z]/.test(c));
+      if (at < 0) continue;
+      const name = row[at] == null ? '' : cleanName(row[at]);
+      const members = row.slice(at + 1).flatMap((c, k) =>
+        c == null || (head && NOT_MEMBER.test(head[at + 1 + k] || '')) ? [] : splitNames(c)).filter(x => /[가-힣A-Za-z]/.test(x) && !/\d\s*명/.test(x));
+      if (/[가-힣A-Za-z]/.test(name)) out.push(cur = { name, members });
+      else if (cur) cur.members.push(...members);
+    }
+  }
+  return out;
 }
 
 // kinder: 유치원 명단 — 반이 없고 이름만 있어도 된다. 번호는 엑셀에 적힌 순서대로 1번부터 매긴다.

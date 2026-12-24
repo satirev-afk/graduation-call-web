@@ -57,6 +57,16 @@
   #start .small { margin: 3vmin 0; font-size: 3.6vmin; color: #b9cbe6; line-height: 1.6; }
   #start button { font-size: 6vmin; padding: 2vmin 8vmin; border-radius: 2vmin; border: 0;
                   background: #ffd166; color: #10233f; font-weight: 800; font-family: inherit; }
+  /* 단체: 대표자와 같이 찍는 사람 모두 (글자 크기는 fit 이 칸에 맞춘다) */
+  .call.group { min-height: 0; overflow: hidden; }
+  .call.group .names { display: block; width: 100%; }
+  .gteam { line-height: 1.25; }
+  .gteam + .gteam { border-top: .4vmin solid #cfd8e6; margin-top: .25em; padding-top: .25em; }
+  .gteam span { display: inline-block; white-space: nowrap; margin: 0 .22em; font-weight: 800; color: #34476a; }
+  .gteam span.rep { color: #10233f; font-weight: 900; }
+  .gteam span.gtk { background: #e0532f; color: #fff; border-radius: .2em; padding: 0 .25em; font-size: .8em; line-height: 1.3; }
+  #pop.group #popNames { width: 100%; }
+  #pop.group .psub { font-size: 7vmin; }
   /* 호출 순간 전체 화면 */
   #pop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 8; background: #fff; color: #10233f; display: none;
          flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4vmin; }
@@ -133,12 +143,37 @@
     return (dupNames.has(s.name) && s.cls > 0 ? `<small>${s.cls}반</small>` : '') + esc(s.name);
   }
 
+  // 단체: 부를 때 같이 찍는 사람 이름을 모두 보여 준다
+  function groupHtml(st, call) {
+    return call.sids.map((sid, i) => {
+      const s = st.students[sid] || { name: sid }, t = st.teams[sid] || {}, mem = call.members[i] || [];
+      return `<div class="gteam">${t.ticket ? `<span class="gtk">${t.ticket}번</span>` : ''}<span class="rep">${esc(s.name)}님</span>` +
+        mem.map(n => `<span>${esc(n)}님</span>`).join('') + '</div>';
+    }).join('');
+  }
+  // 인원이 많아도 잘리지 않게, 칸에 다 들어갈 때까지 글자를 줄인다
+  function fit(box, el, max) {
+    for (let z = max; z >= 2; z -= 0.5) {
+      el.style.fontSize = z + 'vmin';
+      if (box.scrollHeight <= box.clientHeight && el.scrollWidth <= el.clientWidth) return;
+    }
+  }
+
   // 호출될 때 화면 가득 이름 띄우기 (3초만 보이고 사라짐. 아래 큰 칸에는 계속 남아 있음)
   const POP_MS = 3000;
   let popTimer = null;
   function popShow(st, call) {
     clearTimeout(popTimer);
     const pop = $('pop');
+    $('popNames').style.fontSize = '';
+    if (call.sids.length && call.members) {
+      $('popNames').innerHTML = groupHtml(st, call);
+      $('popSub').textContent = '상담실로 들어오세요';
+      pop.className = 'show group';
+      fit(pop, $('popNames'), 17);
+      popTimer = setTimeout(() => { $('pop').className = ''; }, POP_MS);
+      return;
+    }
     if (call.sids.length) {
       $('popNames').innerHTML = call.sids.map(sid => {
         const s = st.students[sid] || { name: sid }, t = st.teams[sid] || {};
@@ -155,6 +190,7 @@
 
   function showCall(st, call) {
     const box = $('call');
+    $('callNames').style.fontSize = '';
     if (!call) {
       box.className = 'call idle';
       $('callLabel').textContent = '잠시만 기다려 주세요';
@@ -163,6 +199,14 @@
       return;
     }
     box.className = 'call';
+    if (call.sids.length && call.members) {
+      box.className = 'call group';
+      $('callLabel').textContent = '📢 호출';
+      $('callNames').innerHTML = groupHtml(st, call);
+      $('callSub').textContent = '상담실로 들어오세요';
+      fit(box, $('callNames'), 11);
+      return;
+    }
     if (call.sids.length) {
       $('callLabel').textContent = '📢 호출';
       box.classList.toggle('many', call.sids.length > 2);
@@ -181,7 +225,7 @@
 
   function render(st) {
     dupNames = new Set(st.dup);
-    $('title').textContent = st.kind === 'kinder' ? '🎓 유치원 졸업사진 촬영 안내' : '🎓 졸업사진 촬영 안내';
+    $('title').textContent = st.kind === 'group' ? '📸 단체 사진 촬영 안내' : st.kind === 'kinder' ? '🎓 유치원 졸업사진 촬영 안내' : '🎓 졸업사진 촬영 안내';
     const calls = st.calls || [];
     const latest = calls.length ? calls[calls.length - 1] : null;
     // 처음 열었을 때는 지난 호출을 다시 읽지 않는다
@@ -204,7 +248,7 @@
 
     const next = st.waiting.slice(0, 8);
     $('next').innerHTML = next.length
-      ? next.map(sid => { const s = st.students[sid] || {}, t = st.teams[sid] || {}; return `<li><b>${t.ticket || ''}</b>${nameHtml(s)}님</li>`; }).join('')
+      ? next.map(sid => { const s = st.students[sid] || {}, t = st.teams[sid] || {}; return `<li><b>${t.ticket || ''}</b>${nameHtml(s)}님${st.kind === 'group' ? ' 팀' : ''}</li>`; }).join('')
       : '<li class="empty">기다리는 팀이 없습니다</li>';
     $('waitNum').textContent = st.waiting_count;
   }

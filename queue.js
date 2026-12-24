@@ -1,5 +1,5 @@
 // 대기열 규칙. 선생님 화면이 계산해서 저장하고, 접수만 서버(grad_register)가 직접 처리한다.
-export const APP_VERSION = '3.7';
+export const APP_VERSION = '3.8';
 export const PEOPLE_MAX = 5;           // 5 = '5명 이상'
 const UNDO_MAX = 15;
 const UNDO_KEYS = ['teams', 'waiting', 'room', 'shooting', 'done'];
@@ -18,6 +18,43 @@ export const newState = () => ({
 // 유치원은 반이 없다(반 = 0). 반이 있으면 '2반 ' 처럼 앞에 붙일 글자를 준다.
 export const clsText = s => (s && s.cls > 0 ? `${s.cls}반 ` : '');
 
+// 단체: 한 팀 = 대표자(name) + 같이 찍는 사람(members). 반은 없다(반 = 0).
+export const teamCount = s => 1 + ((s && s.members) || []).length;
+// '이도윤, 박서연' → ['이도윤', '박서연']. 쉼표가 없으면 줄바꿈·띄어쓰기로 나눈다.
+export function splitNames(text) {
+  const t = String(text == null ? '' : text);
+  let parts;
+  if (/[,，、;/·]/.test(t)) parts = t.split(/[,，、;/·\n\r\t]+/);
+  else parts = t.split(/[\n\r\t]+/).flatMap(line => {
+    const w = line.trim().split(/\s+/);
+    return w.every(x => /^[가-힣]{2,5}$/.test(x)) ? w : [line];
+  });
+  return parts.map(x => x.replace(/\s+/g, ' ').trim().slice(0, 20)).filter(Boolean);
+}
+// 대표자가 같이 찍는 사람 칸에도 적혀 있으면 한 번만 센다
+function cleanTeam(name, members) {
+  const list = (Array.isArray(members) ? members : splitNames(members)).map(x => String(x).trim().slice(0, 20)).filter(Boolean);
+  const rep = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40), i = list.indexOf(rep);
+  if (i >= 0) list.splice(i, 1);
+  return { name: rep, members: list.slice(0, 40) };
+}
+
+// 초등 ↔ 단체 바꾸기. 쓰지 않는 쪽은 state.parked 안에 넣어 둔다 (유치원은 서버의 grad_kind 가 따로 보관).
+// 단체는 늘 초등 자료 옆에 보관되므로, 유치원 ↔ 단체는 초등을 거쳐서 바꾼다.
+export function swapGroup(state, undo, to) {
+  const { parked = {}, ...mine } = state, cur = state.kind || 'elem';
+  if (cur === to) return { state, undo };
+  if (!['elem', 'group'].includes(cur) || !['elem', 'group'].includes(to)) throw new Error('kind');
+  let other = parked[to];
+  if (!other) { const s = newState(); s.settings = { ...state.settings, grade: null }; other = { state: s, undo: [] }; }
+  return {
+    // 지난 방송을 호출 화면이 다시 읽지 않도록 방송 목록은 비우고 번호는 이어 간다
+    state: { ...other.state, kind: to, calls: [], call_seq: Math.max(state.call_seq || 0, other.state.call_seq || 0),
+             parked: { [cur]: { state: mine, undo } } },
+    undo: other.undo,
+  };
+}
+
 const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 const clamp = (v, lo, hi, dflt) => {
   const n = Math.trunc(Number(v));
@@ -32,9 +69,9 @@ export class Queue {
     this.undo = undo || [];
   }
 
-  snapshot(label) {
+  snapshot(label, keys = UNDO_KEYS) {
     const data = {};
-    for (const k of UNDO_KEYS) data[k] = structuredClone(this.s[k]);
+    for (const k of keys) data[k] = structuredClone(this.s[k]);
     this.undo.push({ label, data });
     if (this.undo.length > UNDO_MAX) this.undo.shift();
   }
@@ -63,7 +100,10 @@ export class Queue {
   announce(sids, texts) {
     if (!sids.length && !texts) return;
     this.s.call_seq += 1;
-    this.s.calls.push({ seq: this.s.call_seq, sids, texts: texts || sids.map(x => this.callText(x)), time: kst(8) });
+    const c = { seq: this.s.call_seq, sids, texts: texts || sids.map(x => this.callText(x)), time: kst(8) };
+    // 단체는 같이 찍는 사람까지 호출 화면에 띄운다
+    if (this.s.kind === 'group') c.members = sids.map(x => (this.s.students[x] || {}).members || []);
+    this.s.calls.push(c);
     this.s.calls = this.s.calls.slice(-20);
   }
 
@@ -142,7 +182,24 @@ export class Queue {
       }
       return { ok: true };
     }
-    if (action === 'roster') return this.setRoster(p);
+    if (action === 'roster') return s.kind === 'group' ? this.addTeams(p.teams) : this.setRoster(p);
+    if (action === 'group_save' || action === 'group_del') {
+      if (s.kind !== 'group') return no('단체 화면에서만 할 수 있습니다.');
+      if (sid && !has(s.students, sid)) return no('목록에 없는 팀입니다.');
+      if (action === 'group_del') {
+        if (!sid) return no('목록에 없는 팀입니다.');
+        if (has(s.teams, sid)) return no('접수된 팀입니다. 접수를 먼저 취소해 주세요.');
+        this.snapshot(`${this.label(sid)} 팀 삭제`, ['students', ...UNDO_KEYS]);
+        delete s.students[sid];
+        return { ok: true };
+      }
+      const t = cleanTeam(p.name, p.members);
+      if (!t.name) return no('대표자 이름을 적어 주세요.');
+      this.snapshot(`${t.name} 팀 ${sid ? '고치기' : '추가'}`, ['students', ...UNDO_KEYS]);
+      if (sid) Object.assign(s.students[sid], t);
+      else this.newTeam(t);
+      return { ok: true, count: teamCount(t) };
+    }
 
     if (!has(s.teams, sid)) return no('접수되지 않은 팀입니다.');
 
@@ -179,6 +236,23 @@ export class Queue {
       return { ok: true };
     }
     return no('알 수 없는 동작입니다.');
+  }
+
+  newTeam(t) {
+    const num = Math.max(0, ...Object.values(this.s.students).map(x => x.num)) + 1;
+    this.s.students[`0-${num}`] = { sid: `0-${num}`, cls: 0, num, ...t };
+  }
+
+  // 단체 엑셀: 이미 있는 목록은 그대로 두고 새 팀만 뒤에 붙인다 (접수한 팀이 뒤바뀌지 않도록)
+  addTeams(list) {
+    const s = this.s, key = t => JSON.stringify([t.name, t.members || []]);
+    const seen = new Set(Object.values(s.students).map(key));
+    const all = (Array.isArray(list) ? list.slice(0, 300) : []).map(t => cleanTeam(t && t.name, (t && t.members) || [])).filter(t => t.name);
+    if (!all.length) return { ok: false, msg: '단체 명단을 찾지 못했습니다.' };
+    const add = all.filter(t => !seen.has(key(t)) && seen.add(key(t)));
+    if (add.length) this.snapshot(`단체 ${add.length}팀 불러오기`, ['students', ...UNDO_KEYS]);
+    add.forEach(t => this.newTeam(t));
+    return { ok: true, count: add.length, skipped: all.length - add.length };
   }
 
   setRoster(p) {

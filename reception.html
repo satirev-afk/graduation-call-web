@@ -35,6 +35,8 @@
   .students.fit .no { font-size: min(4.4vmin, 2.2vw); min-width: min(9vmin, 4.5vw); }
   .students .nm { white-space: nowrap; }
   .students.kinder button { justify-content: center; text-align: center; padding: 0 .4vw; }
+  .students.group button { flex-direction: column; gap: .6vmin; padding: 1vmin 1vw; }
+  .students .mem { max-width: 100%; font-size: 2.8vmin; font-weight: 600; color: #5a6b86; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .students .no { font-size: 3.6vmin; font-weight: 800; color: #fff; background: #10233f; border-radius: 1vmin;
                   min-width: 7vmin; text-align: center; padding: .6vmin 0; }
   .students .nm { font-size: 4.6vmin; font-weight: 800; }
@@ -47,6 +49,7 @@
   .card { background: #fff; border-radius: 3vmin; padding: 4.5vmin 5vmin; width: min(92vw, 120vmin); text-align: center; }
   .card .who { font-size: 4vmin; color: #5a6b86; font-weight: 700; }
   .card .who b { display: block; font-size: 9vmin; color: #10233f; margin: 1vmin 0 3vmin; }
+  .card .all { font-size: 4.4vmin; font-weight: 700; line-height: 1.5; margin: -1.5vmin 0 3vmin; max-height: 40vh; overflow: auto; }
   .card .q { font-size: 4.4vmin; font-weight: 800; margin-bottom: 2.5vmin; }
   .card .q small { display: block; font-size: 2.8vmin; color: #5a6b86; font-weight: 600; margin-top: .6vmin; }
   .people { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.6vmin; margin-bottom: 4vmin; }
@@ -81,7 +84,8 @@
   <div class="modal" id="confirm">
     <div class="card">
       <div class="who" id="who"></div>
-      <div class="q">함께 사진 찍는 사람은 모두 몇 명인가요?<small>학생 본인 포함 (예: 학생 + 엄마 + 아빠 = 3명)</small></div>
+      <div class="all" id="all"></div>
+      <div class="q" id="q">함께 사진 찍는 사람은 모두 몇 명인가요?<small>학생 본인 포함 (예: 학생 + 엄마 + 아빠 = 3명)</small></div>
       <div class="people" id="people"></div>
       <div class="actions">
         <button class="no" id="cancelBtn">취소</button>
@@ -103,6 +107,8 @@
 <script src="common.js"></script>
 <script>
   const $ = id => document.getElementById(id);
+  const teamCount = s => 1 + (s.members || []).length;   // 단체: 대표자 + 같이 찍는 사람
+  const pplText = s => (kind === 'group' ? teamCount(s) + '명' : peopleText(people));
   let st = null, cls = null, picked = null, people = 0, idleTimer = null, resTimer = null, kind = null;
   const cl = s => (s.cls > 0 ? s.cls + '반 ' : '');      // 유치원은 반이 없다
 
@@ -118,13 +124,13 @@
     if (!st) return;
     const students = Object.values(st.students);
     const main = $('main');
-    const kinder = st.kind === 'kinder';
-    if (kind !== st.kind) { kind = st.kind; cls = null; closeAll(); }   // 선생님이 초등 ↔ 유치원을 바꿈
-    $('title').textContent = kinder ? '🎓 유치원 졸업사진 촬영 접수' : '🎓 졸업사진 촬영 접수';
-    if (kinder) cls = 0;                      // 유치원은 반을 고르지 않고 바로 이름
+    const group = st.kind === 'group', kinder = st.kind === 'kinder' || group;   // 유치원·단체는 반이 없다
+    if (kind !== st.kind) { kind = st.kind; cls = null; closeAll(); }   // 선생님이 초등·단체·유치원을 바꿈
+    $('title').textContent = group ? '📸 단체 사진 촬영 접수' : kinder ? '🎓 유치원 졸업사진 촬영 접수' : '🎓 졸업사진 촬영 접수';
+    if (kinder) cls = 0;                      // 유치원·단체는 반을 고르지 않고 바로 이름
     $('backBtn').style.display = cls === null || kinder ? 'none' : '';
     if (!students.length) {
-      main.innerHTML = '<p class="guide">아직 명단이 없습니다. 선생님 화면에서 명단 엑셀을 불러와 주세요.</p>';
+      main.innerHTML = '<p class="guide">' + (group ? '아직 단체 목록이 없습니다. 선생님께 말씀해 주세요.' : '아직 명단이 없습니다. 선생님 화면에서 명단 엑셀을 불러와 주세요.') + '</p>';
       return;
     }
     if (cls === null) {
@@ -142,10 +148,10 @@
     const list = students.filter(s => s.cls === cls).sort((a, b) => a.num - b.num);
     // 학생 수에 맞춰 칸을 나눠 화면을 꽉 채운다 (23명 → 가로 5칸 × 5줄, 유치원 60명 → 10칸 × 6줄)
     const land = innerWidth >= innerHeight;
-    const scols = kinder ? (land ? Math.min(10, Math.max(4, Math.ceil(Math.sqrt(list.length * 1.8)))) : 4)
+    const scols = group ? (land ? Math.min(6, Math.max(3, Math.ceil(Math.sqrt(list.length * 1.2)))) : 2) : kinder ? (land ? Math.min(10, Math.max(4, Math.ceil(Math.sqrt(list.length * 1.8)))) : 4)
                          : land ? (list.length > 30 ? 6 : 5) : 3;
     const srows = Math.ceil(list.length / scols);
-    const fit = srows <= (kinder ? 8 : 7);   // 줄이 너무 많으면 꽉 채우지 않고 스크롤
+    const fit = srows <= (group ? 6 : kinder ? 8 : 7);   // 줄이 너무 많으면 꽉 채우지 않고 스크롤
     // 칸이 많으면 이름 글자를 줄여 칸 안에 들어가게 한다
     const nmSize = s => {                     // 네 글자 이상 이름은 조금 더 작게
       if (!kinder || !fit) return '';
@@ -153,9 +159,9 @@
       return `style="font-size:min(${(Math.min(6, 40 / srows) * k).toFixed(2)}vmin,${((92 / scols - 1.2) / 3.3 * k).toFixed(2)}vw)"`;
     };
     main.className = fit ? 'pickClass' : '';
-    main.innerHTML = `<p class="guide">${kinder ? '이름을 눌러 주세요' : `② ${cls}반 · 학생 이름을 눌러 주세요`}<small>이미 접수했다면 이름을 누르면 내 순서가 보여요</small></p>` +
-      `<div class="students${fit ? ' fit' : ''}${kinder ? ' kinder' : ''}" style="grid-template-columns:repeat(${scols},1fr);${fit ? `grid-template-rows:repeat(${srows},1fr)` : ''}">` +
-      list.map(s => `<button data-sid="${s.sid}" class="${st.teams[s.sid] ? 'done' : ''}">${kinder ? '' : `<span class="no">${s.num}</span>`}<span class="nm" ${nmSize(s)}>${esc(s.name)}</span></button>`).join('') +
+    main.innerHTML = `<p class="guide">${group ? '대표자 이름을 눌러 주세요' : kinder ? '이름을 눌러 주세요' : `② ${cls}반 · 학생 이름을 눌러 주세요`}<small>이미 접수했다면 이름을 누르면 내 순서가 보여요</small></p>` +
+      `<div class="students${fit ? ' fit' : ''}${kinder ? ' kinder' : ''}${group ? ' group' : ''}" style="grid-template-columns:repeat(${scols},1fr);${fit ? `grid-template-rows:repeat(${srows},1fr)` : ''}">` +
+      list.map(s => `<button data-sid="${s.sid}" class="${st.teams[s.sid] ? 'done' : ''}">${kinder ? '' : `<span class="no">${s.num}</span>`}<span class="nm" ${nmSize(s)}>${esc(s.name)}</span>${group && (s.members || []).length ? `<span class="mem">${esc(s.members.join(', '))}</span>` : ''}</button>`).join('') +
       '</div>';
   }
 
@@ -166,8 +172,11 @@
     if (!b) return;
     const s = st.students[b.dataset.sid];
     if (st.teams[s.sid]) { showStatus(s); return; }
-    picked = s; people = 0;
-    $('who').innerHTML = (s.cls > 0 ? `${s.cls}반 ${s.num}번` : '유치원') + `<b>${esc(s.name)}님</b>`;
+    const group = kind === 'group';
+    picked = s; people = group ? Math.min(5, teamCount(s)) : 0;       // 단체는 인원이 정해져 있어 묻지 않는다
+    $('all').innerHTML = group ? esc(s.members && s.members.length ? '같이 찍는 사람: ' + s.members.join(', ') : '') : '';
+    $('q').style.display = $('people').style.display = group ? 'none' : '';
+    $('who').innerHTML = (group ? '단체 대표자' : s.cls > 0 ? `${s.cls}반 ${s.num}번` : '유치원') + `<b>${esc(s.name)}님</b>`;
     drawPeople();
     $('confirm').classList.add('show');
   });
@@ -176,7 +185,7 @@
     $('people').innerHTML = [1, 2, 3, 4, 5].map(n =>
       `<button data-n="${n}" class="${n === people ? 'on' : ''} ${n === 5 ? 'wide' : ''}">${n === 5 ? '5명 이상' : n + '명'}</button>`).join('');
     $('okBtn').disabled = !people;
-    $('okBtn').textContent = people ? `${peopleText(people)} · 접수하기` : '인원을 골라 주세요';
+    $('okBtn').textContent = people ? `${pplText(picked)} · 접수하기` : '인원을 골라 주세요';
   }
   $('people').addEventListener('click', e => {
     const b = e.target.closest('[data-n]');
@@ -195,7 +204,7 @@
         st.teams[picked.sid] = { ticket: r.ticket };  // 화면 바로 반영
         showResult('✅ 접수되었습니다',
           `<div class="ticket"><span>대기번호</span><b>${r.ticket}</b><span>번</span></div>` +
-          `${cl(picked)}${esc(picked.name)}님 · ${peopleText(people)}<br>` +
+          `${cl(picked)}${esc(picked.name)}님 · ${pplText(picked)}<br>` +
           (r.ahead ? `앞에 <b>${r.ahead}</b>팀이 기다리고 있습니다.<br>` : '곧 불러 드립니다.<br>') +
           `대기실에서 기다리시면 화면과 방송으로 불러 드려요.`);
         cls = null; draw();
@@ -231,7 +240,7 @@
   }
   $('resOk').onclick = () => $('result').classList.remove('show');
 
-  addEventListener('resize', () => { if (cls === null || kind === 'kinder') draw(); });
+  addEventListener('resize', () => { if (cls === null || kind !== 'elem') draw(); });
   keepAwake();
   startPolling(r => { if (r.same) return; st = r.state; if (!$('confirm').classList.contains('show')) draw(); },
                ok => { $('conn').style.display = ok ? 'none' : 'block'; });

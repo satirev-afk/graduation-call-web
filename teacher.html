@@ -69,6 +69,13 @@
   }
   .row .nm small { font-size: 13px; color: #5a6b86; margin-right: 4px; }
   .row .tm { font-size: 12px; color: #9aa6b8; }
+  .mem { font-size: 13px; font-weight: 600; color: #5a6b86; line-height: 1.4; }
+  .row .mem { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .team { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid #eef1f6; }
+  .team .go { flex: 1; min-width: 0; text-align: left; border: 1px solid #dde3ec; background: #f0f3f8; border-radius: 10px; padding: 7px 11px; color: #13233f; font-size: 15px; font-weight: 700; }
+  .team .go:hover { background: #ffd166; }
+  .addTeam { width: 100%; padding: 11px; border: 0; border-radius: 10px; background: #10233f; color: #fff; font-size: 15px; font-weight: 800; margin-bottom: 8px; }
+  #grpBox textarea { width: 100%; height: 110px; padding: 10px; font-size: 16px; font-family: inherit; border-radius: 8px; border: 1px solid #c9d3e3; margin-top: 4px; resize: vertical; }
   .tk { display: inline-block; min-width: 34px; text-align: center; background: #e0532f; color: #fff; border-radius: 6px;
         font-size: 14px; font-weight: 800; padding: 1px 5px; margin-right: 8px; vertical-align: 2px; }
   .tk::after { content: '번'; font-size: 11px; }
@@ -89,15 +96,15 @@
   .set .num button { width: 40px; }
   .set .num button.on { background: #10233f; color: #fff; }
   .search { width: 100%; padding: 8px 10px; font-size: 14px; border-radius: 8px; border: 1px solid #c9d3e3; margin-bottom: 4px; font-family: inherit; }
-  #pwBox { border: 0; border-radius: 14px; padding: 22px; width: min(92vw, 380px); margin: auto; color: #13233f; }
-  #pwBox::backdrop { background: rgba(16,35,63,.55); }
-  #pwBox h2 { font-size: 20px; margin-bottom: 12px; }
-  #pwBox label { display: block; font-weight: 700; margin-bottom: 10px; }
-  #pwBox input { width: 100%; padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #c9d3e3; margin-top: 4px; }
-  #pwBox .err { color: #c43c1c; font-weight: 700; min-height: 22px; }
-  #pwBox .end { display: flex; gap: 8px; margin-top: 10px; }
-  #pwBox .end button { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #c9d3e3; background: #fff; font-size: 16px; font-weight: 700; color: #13233f; }
-  #pwBox .end button.ok { background: #10233f; color: #fff; }
+  dialog { border: 0; border-radius: 14px; padding: 22px; width: min(92vw, 380px); margin: auto; color: #13233f; }
+  dialog::backdrop { background: rgba(16,35,63,.55); }
+  dialog h2 { font-size: 20px; margin-bottom: 12px; }
+  dialog label { display: block; font-weight: 700; margin-bottom: 10px; }
+  dialog input { width: 100%; padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #c9d3e3; margin-top: 4px; }
+  dialog .err { color: #c43c1c; font-weight: 700; min-height: 22px; }
+  dialog .end { display: flex; gap: 8px; margin-top: 10px; }
+  dialog .end button { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #c9d3e3; background: #fff; font-size: 16px; font-weight: 700; color: #13233f; }
+  dialog .end button.ok { background: #10233f; color: #fff; }
   #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #10233f; color: #fff;
            padding: 12px 22px; border-radius: 10px; font-size: 15px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 20; }
   #toast.show { opacity: 1; }
@@ -109,7 +116,7 @@
   <header>
     <h1>🎓 졸업사진 호출 · 선생님</h1>
     <div class="kind" title="고르면 접수·호출 화면도 저절로 바뀝니다. 명단과 기록은 따로 보관됩니다.">
-      <button data-kind="elem">🏫 초등</button><button data-kind="kinder">🧸 유치원</button>
+      <button data-kind="elem">🏫 초등</button><button data-kind="group">👥 단체</button><button data-kind="kinder">🧸 유치원</button>
     </div>
     <div class="stats" id="stats"></div>
     <button id="resetBtn" data-a="reset" title="명단은 남기고 접수·호출 기록을 지워 대기번호 1번부터 다시 시작합니다">🔄 초기화</button>
@@ -175,6 +182,14 @@
     <div class="err" id="pwErr" role="alert"></div>
     <div class="end"><button type="button" id="pwCancel">취소</button><button class="ok" id="pwOk">바꾸기</button></div>
   </form></dialog>
+  <dialog id="grpBox"><form id="grpForm">
+    <h2 id="grpTitle">단체 추가</h2>
+    <label>대표자 이름<input type="text" id="grpName" maxlength="40" autocomplete="off" required></label>
+    <label>같이 찍는 사람 (대표자 빼고)<textarea id="grpMem" placeholder="예: 이도윤, 박서연, 최지호"></textarea></label>
+    <div class="hint">쉼표나 줄바꿈으로 나눠 적으세요. <b id="grpCount"></b></div>
+    <div class="err" id="grpErr" role="alert"></div>
+    <div class="end"><button type="button" id="grpCancel">취소</button><button class="ok" id="grpOk">저장</button></div>
+  </form></dialog>
   <div id="toast"></div>
   <input type="file" id="fileIn" accept=".xlsx" style="display:none">
 
@@ -183,8 +198,8 @@
 <script>
   const $ = id => document.getElementById(id);
   const queueModule = import('./queue.js');
-  let appVersion = '';
-  queueModule.then(m => { appVersion = m.APP_VERSION; });
+  let appVersion = '', splitNames = null;
+  queueModule.then(m => { appVersion = m.APP_VERSION; splitNames = m.splitNames; });
   // 켜 둔 화면은 예전 버전 그대로 돌아가므로, 사이트에 새 버전이 올라오면 알려 준다 (2분마다 확인)
   async function checkNewVersion() {
     try {
@@ -243,10 +258,14 @@
   }
   const S = sid => st.students[sid] || { cls: 0, num: '?', name: sid };
   const cl = s => (s.cls > 0 ? `${s.cls}반 ` : '');      // 유치원은 반이 없다
-  const isKinder = () => st.kind === 'kinder';
+  const isKinder = () => st.kind === 'kinder', isGroup = () => st.kind === 'group';
+  const KINDS = { elem: '초등 졸업사진', group: '단체 사진', kinder: '유치원 졸업사진' };
+  // 단체: 대표자 + 같이 찍는 사람
+  const members = sid => S(sid).members || [], teamCount = sid => 1 + members(sid).length;
+  const memLine = sid => (isGroup() && members(sid).length ? `<div class="mem" title="${esc(members(sid).join(', '))}">${esc(members(sid).join(', '))}</div>` : '');
   const tk = sid => (st.teams[sid] || {}).ticket;
-  const who = sid => { const s = S(sid); return `<span class="tk">${tk(sid) ?? ''}</span><small>${cl(s)}${s.num}번</small>${esc(s.name)}`; };
-  const pp = sid => peopleText((st.teams[sid] || {}).people || 1);
+  const who = sid => { const s = S(sid); return `<span class="tk">${tk(sid) ?? ''}</span>${isGroup() ? '' : `<small>${cl(s)}${s.num}번</small>`}${esc(s.name)}${memLine(sid)}`; };
+  const pp = sid => isGroup() ? teamCount(sid) + '명' : peopleText((st.teams[sid] || {}).people || 1);
 
   function render() {
     if (!st) return;
@@ -254,7 +273,7 @@
     $('stats').innerHTML = `접수 <b>${nTeams}</b> · 완료 <b>${st.done.length}</b> · 남음 <b>${st.waiting.length + st.room.length + (st.shooting ? 1 : 0)}</b> · 미접수 <b>${nStu - nTeams}</b>`;
     $('roomSize').textContent = st.settings.room_size;
     document.querySelectorAll('[data-kind]').forEach(b => b.classList.toggle('on', b.dataset.kind === (st.kind || 'elem')));
-    document.title = `선생님 · ${isKinder() ? '유치원' : '초등'} 졸업사진 호출`;
+    document.title = `선생님 · ${KINDS[st.kind || 'elem']} 호출`;
 
     $('shooting').innerHTML = st.shooting
       ? `<div class="slot shoot"><div class="nm">${who(st.shooting)}</div><span class="pp">${pp(st.shooting)}</span>
@@ -269,7 +288,8 @@
     $('waitCount').textContent = st.waiting.length;
     $('waiting').innerHTML = st.waiting.length ? st.waiting.map((sid, i) => `
       <div class="row"><span class="ord" title="대기실 순서">${i + 1}</span><span class="nm">${who(sid)}</span>
-        <select data-a="people" data-sid="${sid}">${[1,2,3,4,5].map(n => `<option value="${n}" ${n === (st.teams[sid]||{}).people ? 'selected' : ''}>${peopleText(n)}</option>`).join('')}</select>
+        ${isGroup() ? `<div class="mini"><button data-a="teamEdit" data-sid="${sid}" title="이름 고치기">${pp(sid)} ✎</button></div>`
+          : `<select data-a="people" data-sid="${sid}">${[1,2,3,4,5].map(n => `<option value="${n}" ${n === (st.teams[sid]||{}).people ? 'selected' : ''}>${peopleText(n)}</option>`).join('')}</select>`}
         <span class="tm">${(st.teams[sid] || {}).reg_time || ''}</span>
         <div class="mini">
           <button data-a="up" data-sid="${sid}" title="한 칸 앞으로">▲</button>
@@ -301,14 +321,17 @@
     const side = $('side');
     if (tab === 'notyet') {
       const rest = Object.values(st.students).filter(s => !st.teams[s.sid])
-        .filter(s => !search || s.name.includes(search) || `${s.cls}반`.includes(search))
+        .filter(s => !search || s.name.includes(search) || (s.members || []).some(n => n.includes(search)) || `${s.cls}반`.includes(search))
         .sort((a, b) => a.cls - b.cls || a.num - b.num);
-      if (!Object.keys(st.students).length) { side.innerHTML = '<div class="empty-msg">명단이 없습니다. [설정·명단] 탭에서 엑셀을 불러오세요.</div>'; return; }
+      if (!Object.keys(st.students).length) { side.innerHTML = isGroup()
+        ? '<button class="addTeam" data-a="teamAdd">＋ 단체 추가</button><div class="empty-msg">단체 목록이 없습니다. 위 단추로 한 팀씩 적거나, [설정·명단] 탭에서 엑셀을 불러오세요.</div>' : '<div class="empty-msg">명단이 없습니다. [설정·명단] 탭에서 엑셀을 불러오세요.</div>'; return; }
       // 검색칸은 다시 만들지 않는다(한글 입력이 끊기지 않도록)
-      if (!$('search')) side.innerHTML = `<input class="search" id="search" placeholder="이름 찾기 (누르면 바로 4명으로 접수)"><div id="notyetList"></div>`, $('search').value = search;
+      if (!$('search')) side.innerHTML = `${isGroup() ? '<button class="addTeam" data-a="teamAdd">＋ 단체 추가</button>' : ''}<input class="search" id="search" placeholder="이름 찾기 (누르면 바로 ${isGroup() ? '' : '4명으로 '}접수)"><div id="notyetList"></div>`, $('search').value = search;
       let html = '';
       let cur = null;
-      rest.forEach(s => {
+      if (isGroup()) html = rest.map(s => `<div class="team"><button class="go" data-a="register" data-sid="${s.sid}" title="누르면 바로 접수">${esc(s.name)} <small>(${teamCount(s.sid)}명)</small>${memLine(s.sid)}</button>
+          <div class="mini"><button data-a="teamEdit" data-sid="${s.sid}" title="이름 고치기">✎</button><button data-a="teamDel" data-sid="${s.sid}" class="red" title="목록에서 삭제">✕</button></div></div>`).join('');
+      else rest.forEach(s => {
         if (s.cls !== cur) { if (cur !== null) html += '</div>'; cur = s.cls; html += `<div class="clsTitle">${s.cls > 0 ? s.cls + '반' : '유치원'} (${rest.filter(x => x.cls === s.cls).length}명)</div><div class="chips">`; }
         html += `<button class="chip" data-a="register" data-sid="${s.sid}">${s.num} ${esc(s.name)}</button>`;
       });
@@ -324,10 +347,12 @@
       if (document.activeElement && document.activeElement.id === 'tpl') return;  // 문구 고치는 중
       const s = st.settings;
       side.innerHTML = `<div class="set">
-        <label>${isKinder() ? '유치원' : '초등'} 명단 (현재 ${s.grade ? s.grade + '학년 ' : ''}${Object.keys(st.students).length}명)</label>
+        <label>${isGroup() ? '단체 목록' : isKinder() ? '유치원 명단' : '초등 명단'} (현재 ${s.grade ? s.grade + '학년 ' : ''}${Object.keys(st.students).length}${isGroup() ? '팀' : '명'})</label>
         <button class="btn primary" data-a="upload">📂 명단 엑셀 불러오기</button>
-        <a class="btn" href="sample.xlsx" download="명단_양식.xlsx" style="display:inline-block;text-decoration:none">명단 양식 내려받기</a>
-        <div class="hint">${isKinder()
+        <a class="btn" href="${isGroup() ? 'sample_group.xlsx' : 'sample.xlsx'}" download="${isGroup() ? '단체_양식' : '명단_양식'}.xlsx" style="display:inline-block;text-decoration:none">명단 양식 내려받기</a>
+        <div class="hint">${isGroup()
+          ? '<b>대표자</b> 열이 있고, 그 오른쪽에 <b>같이 찍는 사람</b>을 적으면 됩니다(한 칸에 쉼표로, 또는 옆 칸으로). 지금 목록은 그대로 두고 새 팀만 뒤에 더합니다.'
+          : isKinder()
           ? '유치원은 <b>이름</b> 열만 있으면 됩니다(머리글 "이름" 또는 "성명"). 엑셀에 적힌 순서대로 번호를 매기고, 이름만 서버에 올립니다.'
           : '엑셀 파일은 이 기기 안에서만 읽고, 고른 학년의 <b>반 · 번호 · 이름</b>만 서버에 올립니다. 한 시트에 반이 옆으로 나란히 있어도 되고, 학년별 시트가 있는 명렬표면 불러올 때 학년을 물어봅니다.'}</div>
 
@@ -389,8 +414,12 @@
       case 'toWaitFront': return run('move', { sid, to: 'waiting', index: 0 }, `${s.name}님을 대기실 맨 앞으로 옮겼습니다`);
       case 'toWaitBack': return run('move', { sid, to: 'waiting' }, `${s.name}님을 대기실 맨 뒤로 옮겼습니다`);
       case 'done': return step('move', { sid, to: 'done' });
+      case 'teamAdd': return openTeam(null);
+      case 'teamEdit': return openTeam(sid);
+      case 'teamDel': if (confirm(`${s.name}님 팀을 목록에서 지울까요?`)) run('group_del', { sid }, '목록에서 지웠습니다'); return;
       // 선생님이 누르면 묻지 않고 바로 4명으로 접수 (인원은 대기실 목록에서 바꿀 수 있음)
       case 'register':
+        if (isGroup()) return run('register', { sid, people: Math.min(5, teamCount(sid)) }, `${s.name}님 팀 접수 (${teamCount(sid)}명)`);
         return run('register', { sid, people: 4 }, `${s.name}님 접수 (4명) · 인원은 대기실에서 바꿀 수 있습니다`);
       case 'upload': return $('fileIn').click();
       case 'roomSize': return run('settings', { room_size: +b.dataset.n });
@@ -418,18 +447,71 @@
     }
   });
 
-  // 초등 ↔ 유치원
+  // 단체 추가·고치기
+  let teamSid = null;
+  function openTeam(sid) {
+    teamSid = sid;
+    $('grpTitle').textContent = sid ? '단체 고치기' : '단체 추가';
+    $('grpName').value = sid ? S(sid).name : '';
+    $('grpMem').value = sid ? members(sid).join(', ') : '';
+    $('grpErr').textContent = '';
+    countTeam();
+    $('grpBox').showModal();
+    $('grpName').focus();
+  }
+  function countTeam() {
+    const rep = $('grpName').value.trim(), list = splitNames ? splitNames($('grpMem').value) : [], i = list.indexOf(rep);
+    if (i >= 0) list.splice(i, 1);
+    $('grpCount').textContent = `대표자까지 모두 ${1 + list.length}명`;
+  }
+  $('grpForm').addEventListener('input', countTeam);
+  $('grpCancel').onclick = () => $('grpBox').close();
+  $('grpForm').onsubmit = async e => {
+    e.preventDefault();
+    $('grpOk').disabled = true; $('grpErr').textContent = '';
+    try {
+      const r = await act('group_save', { sid: teamSid, name: $('grpName').value, members: $('grpMem').value });
+      if (r.ok) { $('grpBox').close(); toast(`${teamSid ? '고쳤습니다' : '추가했습니다'} (모두 ${r.count}명)`); poll.refresh(); }
+      else $('grpErr').textContent = r.msg;
+    } catch (x) { $('grpErr').textContent = '서버와 연결되지 않았습니다. 다시 눌러 주세요.'; }
+    $('grpOk').disabled = false;
+  };
+
+  // 초등 · 단체 · 유치원 바꾸기. 하던 저장이 끝난 뒤에 차례로 바꾼다.
+  async function changeKind(to) {
+    const { swapGroup } = await queueModule;
+    const server = async k => {               // 유치원 쪽은 서버가 보관하고 꺼내 준다
+      const r = await call('grad_kind', { p_kind: k });
+      if (!r.ok) throw new Error(r.msg || 'kind');
+      take(await call('grad_state', { p_role: 'teacher', p_v: 0 }));
+    };
+    const swap = async k => {                 // 초등 ↔ 단체
+      for (let i = 0; i < 6; i++) {
+        const n = swapGroup(structuredClone(base.state), structuredClone(base.undo), k);
+        const saved = await call('grad_save', { p_v: base.v, p_state: n.state, p_undo: n.undo });
+        if (saved.ok) return take({ v: saved.v, state: n.state, undo: n.undo });
+        if (!saved.conflict) throw new Error(saved.msg || 'save');
+        take(saved);
+      }
+      throw new Error('conflict');
+    };
+    const cur = () => base.state.kind || 'elem';
+    if (cur() === 'group' && to !== 'group') await swap('elem');
+    if (cur() === 'kinder' && to === 'group') await server('elem');
+    if (cur() !== to) await (to === 'group' ? swap('group') : server(to));
+  }
+
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-kind]');
     if (!b || !st || b.dataset.kind === (st.kind || 'elem')) return;
-    const name = b.dataset.kind === 'kinder' ? '유치원' : '초등';
-    if (!confirm(`${name} 졸업사진으로 바꿀까요?\n\n접수·호출 화면도 ${name}으로 바뀝니다.\n지금 명단과 접수 기록은 지워지지 않고 따로 보관됩니다.`)) return;
+    const name = KINDS[b.dataset.kind];
+    if (!confirm(`${name}으로 바꿀까요?\n\n접수·호출 화면도 함께 바뀝니다.\n지금 명단과 접수 기록은 지워지지 않고 따로 보관됩니다.`)) return;
     try {
-      await line;                                   // 하던 저장이 끝난 뒤에 바꾼다
-      const r = await call('grad_kind', { p_kind: b.dataset.kind });
-      if (!r.ok) return toast(r.msg || '바꾸지 못했습니다');
-      tab = 'notyet'; $('side').innerHTML = ''; lastSeq = null;
-      poll.refresh(); toast(`${name} 졸업사진으로 바꿨습니다`);
+      const job = line.then(() => changeKind(b.dataset.kind));
+      line = job.catch(() => {});
+      await job;
+      tab = 'notyet'; search = ''; $('side').innerHTML = ''; lastSeq = null;
+      show(); poll.refresh(); toast(`${name}으로 바꿨습니다`);
     } catch (x) {
       toast(x.message === 'http 404' ? 'Supabase에서 새 SQL을 먼저 실행해 주세요.' : '서버에 연결하지 못했습니다');
     }
@@ -453,6 +535,15 @@
   $('fileIn').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
+    if (isGroup()) {
+      try {
+        const { readTeams } = await import('./roster.js');
+        const r = await act('roster', { teams: await readTeams(await f.arrayBuffer()) });
+        if (!r.ok) return toast('단체 명단을 찾지 못했습니다. "대표자" 열이 있는지 확인해 주세요.');
+        tab = 'notyet'; $('side').innerHTML = ''; show(); poll.refresh();
+        return toast(`단체 ${r.count}팀을 추가했습니다` + (r.skipped ? ` (이미 있는 ${r.skipped}팀은 건너뜀)` : ''));
+      } catch (e) { return toast('명단을 올리지 못했습니다. 엑셀 파일(.xlsx)과 인터넷 연결을 확인해 주세요.'); }
+    }
     if (Object.keys(st.teams).length && !confirm('이미 접수된 팀이 있습니다. 명단을 바꿀까요?\n(새 명단에 같은 반·번호가 있으면 접수는 유지됩니다)')) return;
     let r;
     try {
@@ -488,7 +579,7 @@
   $('recallBtn').onclick = () => run('recall', {}, '다시 불렀습니다');
   $('undoBtn').onclick = () => run('undo', {});
   document.addEventListener('keydown', e => {
-    if ($('pwBox').open || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+    if ($('pwBox').open || $('grpBox').open || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); if (!e.repeat) step('next', {}); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); run('undo', {}); }
   });
