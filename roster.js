@@ -3,6 +3,7 @@
 const NAME = ['이름', '성명', '학생명', '학생이름'], NUM = ['번호', '번', '출석번호'], CLS = ['반', '학반', '학급'], GRADE = ['학년'];
 
 const REP = ['대표자', '대표', '대표자이름', '대표자명', '대표자성명', '대표이름', '팀대표', '단체대표', ...NAME];
+const MEMBER = /같이|함께|동행|구성원|멤버|팀원|일행|참여|촬영/;
 const NOT_MEMBER = /번호|순번|연락|전화|비고|시간|학년|날짜|메모|관계|^반$/;
 
 async function unzip(buf) {
@@ -72,6 +73,7 @@ function cleanName(v) {
 }
 
 // 단체 명단: 대표자 열 오른쪽에 있는 이름은 모두 같이 찍는 사람이다.
+// '대표자' 열이 없는 보통 명렬표(반·번호·이름)면 null 을 준다 → 명단으로 읽어 화면에서 단체를 짠다.
 // 한 칸에 쉼표로 여러 명을 적어도, 옆 칸으로 나눠 적어도, 대표자 칸을 비우고 아래 줄에 이어 적어도 된다.
 export async function readTeams(buf) {
   const { splitNames } = await import('./queue.js');
@@ -81,7 +83,9 @@ export async function readTeams(buf) {
     for (let i = 0; i < Math.min(15, rows.length) && !head; i++) {
       const labels = rows[i].map(c => (c == null ? '' : String(c).replace(/\s|\(.*?\)/g, '')));
       const j = labels.findIndex(l => REP.includes(l));
-      if (j >= 0) { head = labels; start = i + 1; rep = j; }
+      if (j < 0) continue;
+      if (NAME.includes(labels[j]) && !labels.slice(j + 1).some(l => MEMBER.test(l))) return null;
+      head = labels; start = i + 1; rep = j;
     }
     let cur = null;
     for (const row of rows.slice(start)) {
@@ -95,7 +99,7 @@ export async function readTeams(buf) {
       else if (cur) cur.members.push(...members);
     }
   }
-  return out;
+  return out.some(t => t.members.length) ? out : null;
 }
 
 // kinder: 유치원 명단 — 반이 없고 이름만 있어도 된다. 번호는 엑셀에 적힌 순서대로 1번부터 매긴다.

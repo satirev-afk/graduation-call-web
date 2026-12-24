@@ -1,5 +1,5 @@
 // 대기열 규칙. 선생님 화면이 계산해서 저장하고, 접수만 서버(grad_register)가 직접 처리한다.
-export const APP_VERSION = '3.8';
+export const APP_VERSION = '3.9';
 export const PEOPLE_MAX = 5;           // 5 = '5명 이상'
 const UNDO_MAX = 15;
 const UNDO_KEYS = ['teams', 'waiting', 'room', 'shooting', 'done'];
@@ -39,6 +39,10 @@ function cleanTeam(name, members) {
   return { name: rep, members: list.slice(0, 40) };
 }
 
+// 단체 한 팀의 사람들 [{ name, pid }]. 첫 사람이 대표자. pid = 단체 명단(state.pool)의 '반-번호', 직접 적은 이름은 null
+const peopleOf = s => [s.name, ...(s.members || [])].map((name, i) => ({ name, pid: (s.pids || [])[i] || null }));
+const setPeople = (s, list) => Object.assign(s, { name: list[0].name, members: list.slice(1).map(x => x.name), pids: list.map(x => x.pid || null) });
+
 // 초등 ↔ 단체 바꾸기. 쓰지 않는 쪽은 state.parked 안에 넣어 둔다 (유치원은 서버의 grad_kind 가 따로 보관).
 // 단체는 늘 초등 자료 옆에 보관되므로, 유치원 ↔ 단체는 초등을 거쳐서 바꾼다.
 export function swapGroup(state, undo, to) {
@@ -46,7 +50,7 @@ export function swapGroup(state, undo, to) {
   if (cur === to) return { state, undo };
   if (!['elem', 'group'].includes(cur) || !['elem', 'group'].includes(to)) throw new Error('kind');
   let other = parked[to];
-  if (!other) { const s = newState(); s.settings = { ...state.settings, grade: null }; other = { state: s, undo: [] }; }
+  if (!other) { const s = newState(); s.pool = {}; s.settings = { ...state.settings, grade: null }; other = { state: s, undo: [] }; }
   return {
     // 지난 방송을 호출 화면이 다시 읽지 않도록 방송 목록은 비우고 번호는 이어 간다
     state: { ...other.state, kind: to, calls: [], call_seq: Math.max(state.call_seq || 0, other.state.call_seq || 0),
@@ -182,7 +186,7 @@ export class Queue {
       }
       return { ok: true };
     }
-    if (action === 'roster') return s.kind === 'group' ? this.addTeams(p.teams) : this.setRoster(p);
+    if (action === 'roster') return s.kind !== 'group' ? this.setRoster(p) : p.pool ? this.setPool(p) : this.addTeams(p.teams);
     if (action === 'group_save' || action === 'group_del') {
       if (s.kind !== 'group') return no('단체 화면에서만 할 수 있습니다.');
       if (sid && !has(s.students, sid)) return no('목록에 없는 팀입니다.');
@@ -196,9 +200,19 @@ export class Queue {
       const t = cleanTeam(p.name, p.members);
       if (!t.name) return no('대표자 이름을 적어 주세요.');
       this.snapshot(`${t.name} 팀 ${sid ? '고치기' : '추가'}`, ['students', ...UNDO_KEYS]);
-      if (sid) Object.assign(s.students[sid], t);
+      if (sid) {                    // 이름이 그대로인 사람은 명단과의 연결을 지킨다
+        const old = peopleOf(s.students[sid]);
+        setPeople(s.students[sid], [t.name, ...t.members].map(name => {
+          const i = old.findIndex(x => x.name === name);
+          return i < 0 ? { name } : old.splice(i, 1)[0];
+        }));
+      }
       else this.newTeam(t);
       return { ok: true, count: teamCount(t) };
+    }
+
+    if (['team_put', 'team_out', 'team_rep', 'group_clear'].includes(action)) {
+      return s.kind === 'group' ? this.build(action, p) : no('단체 화면에서만 할 수 있습니다.');
     }
 
     if (!has(s.teams, sid)) return no('접수되지 않은 팀입니다.');
@@ -241,6 +255,79 @@ export class Queue {
   newTeam(t) {
     const num = Math.max(0, ...Object.values(this.s.students).map(x => x.num)) + 1;
     this.s.students[`0-${num}`] = { sid: `0-${num}`, cls: 0, num, ...t };
+  }
+
+  // 단체 짜기. items: '반-번호'(명단에서) 또는 '팀#순서'(단체 안에서)
+  build(action, p) {
+    const s = this.s, no = msg => ({ ok: false, msg }), keys = ['students', ...UNDO_KEYS];
+    if (action === 'group_clear') {
+      this.snapshot('단체 모두 지우기', keys);
+      for (const k of Object.keys(s.students)) if (!has(s.teams, k)) delete s.students[k];
+      return { ok: true };
+    }
+    if (action === 'team_rep') {
+      const list = has(s.students, p.sid) ? peopleOf(s.students[p.sid]) : [];
+      if (!list[p.i]) return no('목록에 없는 사람입니다.');
+      this.snapshot('대표자 바꾸기', keys);
+      list.unshift(list.splice(p.i, 1)[0]);
+      setPeople(s.students[p.sid], list);
+      return { ok: true };
+    }
+    const to = action === 'team_put' ? p.to || null : null;
+    if (to && !has(s.students, to)) return no('목록에 없는 팀입니다.');
+    const lists = {}, moved = [], pool = s.pool || {};
+    for (const [k, t] of Object.entries(s.students)) lists[k] = peopleOf(t);
+    for (const item of new Set(Array.isArray(p.items) ? p.items.map(String) : [])) {
+      const cut = item.split('#');
+      let k = cut[0], i = +cut[1];
+      if (cut.length < 2) {
+        k = Object.keys(lists).find(x => lists[x].some(y => y && y.pid === item));      // 이미 다른 팀에 있으면 그 팀에서 옮긴다
+        i = k ? lists[k].findIndex(y => y && y.pid === item) : -1;
+        if (!k && has(pool, item)) moved.push({ name: this.poolName(item), pid: item });
+      }
+      if (!k || k === to || !has(lists, k) || !lists[k][i]) continue;
+      moved.push(lists[k][i]);
+      lists[k][i] = null;
+    }
+    if (!moved.length) return no('옮길 이름이 없습니다.');
+    for (const k of Object.keys(lists)) {
+      lists[k] = lists[k].filter(Boolean);
+      if (!lists[k].length && has(s.teams, k)) return no('접수된 팀에는 한 명은 남아 있어야 합니다. 접수를 먼저 취소해 주세요.');
+    }
+    if (to) lists[to].push(...moved);
+    if ((to ? lists[to] : moved).length > 41) return no('한 팀에 너무 많습니다.');
+    this.snapshot(action === 'team_out' ? `${moved[0].name} 빼기` : to ? `${s.students[to].name} 팀에 넣기` : `${moved[0].name} 팀 만들기`, keys);
+    if (action === 'team_put' && !to) this.newTeam(setPeople({}, moved));
+    for (const k of Object.keys(lists)) {
+      if (lists[k].length) setPeople(s.students[k], lists[k]);
+      else delete s.students[k];
+    }
+    return { ok: true, count: moved.length };
+  }
+
+  // 같은 이름이 명단에 둘 이상이면 반을 붙인다 (예: 2반 김하늘)
+  poolName(pid) {
+    const x = this.s.pool[pid], same = Object.values(this.s.pool).filter(y => y.name === x.name).length;
+    return same > 1 ? clsText(x) + x.name : x.name;
+  }
+
+  // 단체를 짤 때 고를 학생 명단. 짜 둔 단체는 그대로 둔다(clear 이면 접수 전 단체는 지운다).
+  setPool(p) {
+    const s = this.s, pool = {}, old = s.pool || {};
+    for (const x of (Array.isArray(p.pool) ? p.pool : []).slice(0, 1000)) {
+      const cls = clamp(x && x.cls, 0, 99, null), num = clamp(x && x.num, 1, 999, null), name = String((x && x.name) || '').trim().slice(0, 20);
+      if (cls !== null && num !== null && name) pool[`${cls}-${num}`] = { cls, num, name };
+    }
+    const count = Object.keys(pool).length;
+    if (!count) return { ok: false, msg: '명단에서 학생을 찾지 못했습니다.' };
+    s.pool = old;
+    this.snapshot('단체 명단 불러오기', ['pool', 'students', ...UNDO_KEYS]);
+    s.pool = pool;
+    for (const [k, t] of Object.entries(s.students)) {
+      if (p.clear && !has(s.teams, k)) delete s.students[k];
+      else if (t.pids) t.pids = t.pids.map(x => (x && has(pool, x) && has(old, x) && old[x].name === pool[x].name ? x : null));
+    }
+    return { ok: true, count, pool: true };
   }
 
   // 단체 엑셀: 이미 있는 목록은 그대로 두고 새 팀만 뒤에 붙인다 (접수한 팀이 뒤바뀌지 않도록)

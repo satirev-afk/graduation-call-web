@@ -75,6 +75,7 @@
   .team .go { flex: 1; min-width: 0; text-align: left; border: 1px solid #dde3ec; background: #f0f3f8; border-radius: 10px; padding: 7px 11px; color: #13233f; font-size: 15px; font-weight: 700; }
   .team .go:hover { background: #ffd166; }
   .addTeam { width: 100%; padding: 11px; border: 0; border-radius: 10px; background: #10233f; color: #fff; font-size: 15px; font-weight: 800; margin-bottom: 8px; }
+  .addTeam.sub { background: #fff; color: #10233f; border: 1px solid #c9d3e3; padding: 8px; font-size: 13px; }
   #grpBox textarea { width: 100%; height: 110px; padding: 10px; font-size: 16px; font-family: inherit; border-radius: 8px; border: 1px solid #c9d3e3; margin-top: 4px; resize: vertical; }
   .tk { display: inline-block; min-width: 34px; text-align: center; background: #e0532f; color: #fff; border-radius: 6px;
         font-size: 14px; font-weight: 800; padding: 1px 5px; margin-right: 8px; vertical-align: 2px; }
@@ -195,6 +196,7 @@
 
 <script src="config.js"></script>
 <script src="common.js"></script>
+<script src="builder.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const queueModule = import('./queue.js');
@@ -304,6 +306,7 @@
     $('callLog').innerHTML = [...st.calls].reverse().slice(0, 8).map(c => `${c.time} · ${esc(c.texts.join(' / '))}`).join('<br>') || '아직 없음';
     renderAddr();
     renderSide();
+    drawBuilder();
 
     // 이 기기에서도 소리 내기
     if (lastSeq === null) lastSeq = st.call_seq;
@@ -316,6 +319,7 @@
     $('addr').innerHTML = `접수·호출 접속번호 <b class="code">${st.code}</b> · 주소 <b>${location.host}</b><br>${n('reception', '접수')} · ${n('display', '호출')}`;
   }
 
+  const teamBtns = '<button class="addTeam" data-a="builder">🧩 명단에서 단체 짜기</button><button class="addTeam sub" data-a="teamAdd">＋ 직접 적어서 추가</button>';
   function renderSide() {
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     const side = $('side');
@@ -324,9 +328,9 @@
         .filter(s => !search || s.name.includes(search) || (s.members || []).some(n => n.includes(search)) || `${s.cls}반`.includes(search))
         .sort((a, b) => a.cls - b.cls || a.num - b.num);
       if (!Object.keys(st.students).length) { side.innerHTML = isGroup()
-        ? '<button class="addTeam" data-a="teamAdd">＋ 단체 추가</button><div class="empty-msg">단체 목록이 없습니다. 위 단추로 한 팀씩 적거나, [설정·명단] 탭에서 엑셀을 불러오세요.</div>' : '<div class="empty-msg">명단이 없습니다. [설정·명단] 탭에서 엑셀을 불러오세요.</div>'; return; }
+        ? teamBtns + '<div class="empty-msg">단체 목록이 없습니다. [명단에서 단체 짜기]를 눌러 학생 명렬표를 불러오고, 이름을 골라 단체를 만드세요.</div>' : '<div class="empty-msg">명단이 없습니다. [설정·명단] 탭에서 엑셀을 불러오세요.</div>'; return; }
       // 검색칸은 다시 만들지 않는다(한글 입력이 끊기지 않도록)
-      if (!$('search')) side.innerHTML = `${isGroup() ? '<button class="addTeam" data-a="teamAdd">＋ 단체 추가</button>' : ''}<input class="search" id="search" placeholder="이름 찾기 (누르면 바로 ${isGroup() ? '' : '4명으로 '}접수)"><div id="notyetList"></div>`, $('search').value = search;
+      if (!$('search')) side.innerHTML = `${isGroup() ? teamBtns : ''}<input class="search" id="search" placeholder="이름 찾기 (누르면 바로 ${isGroup() ? '' : '4명으로 '}접수)"><div id="notyetList"></div>`, $('search').value = search;
       let html = '';
       let cur = null;
       if (isGroup()) html = rest.map(s => `<div class="team"><button class="go" data-a="register" data-sid="${s.sid}" title="누르면 바로 접수">${esc(s.name)} <small>(${teamCount(s.sid)}명)</small>${memLine(s.sid)}</button>
@@ -351,7 +355,7 @@
         <button class="btn primary" data-a="upload">📂 명단 엑셀 불러오기</button>
         <a class="btn" href="${isGroup() ? 'sample_group.xlsx' : 'sample.xlsx'}" download="${isGroup() ? '단체_양식' : '명단_양식'}.xlsx" style="display:inline-block;text-decoration:none">명단 양식 내려받기</a>
         <div class="hint">${isGroup()
-          ? '<b>대표자</b> 열이 있고, 그 오른쪽에 <b>같이 찍는 사람</b>을 적으면 됩니다(한 칸에 쉼표로, 또는 옆 칸으로). 지금 목록은 그대로 두고 새 팀만 뒤에 더합니다.'
+          ? '학생 명렬표(<b>반 · 번호 · 이름</b>)를 넣으면 명단이 쭉 나오고, 이름을 클릭하거나 끌어서 단체를 짤 수 있습니다. 이미 짜 둔 것이 있으면 <b>대표자</b> 열과 그 오른쪽에 <b>같이 찍는 사람</b>을 적은 엑셀을 넣어도 됩니다.'
           : isKinder()
           ? '유치원은 <b>이름</b> 열만 있으면 됩니다(머리글 "이름" 또는 "성명"). 엑셀에 적힌 순서대로 번호를 매기고, 이름만 서버에 올립니다.'
           : '엑셀 파일은 이 기기 안에서만 읽고, 고른 학년의 <b>반 · 번호 · 이름</b>만 서버에 올립니다. 한 시트에 반이 옆으로 나란히 있어도 되고, 학년별 시트가 있는 명렬표면 불러올 때 학년을 물어봅니다.'}</div>
@@ -414,6 +418,7 @@
       case 'toWaitFront': return run('move', { sid, to: 'waiting', index: 0 }, `${s.name}님을 대기실 맨 앞으로 옮겼습니다`);
       case 'toWaitBack': return run('move', { sid, to: 'waiting' }, `${s.name}님을 대기실 맨 뒤로 옮겼습니다`);
       case 'done': return step('move', { sid, to: 'done' });
+      case 'builder': return openBuilder();
       case 'teamAdd': return openTeam(null);
       case 'teamEdit': return openTeam(sid);
       case 'teamDel': if (confirm(`${s.name}님 팀을 목록에서 지울까요?`)) run('group_del', { sid }, '목록에서 지웠습니다'); return;
@@ -532,13 +537,39 @@
     $('pwOk').disabled = false;
   };
 
+  // 여러 학년이 들어 있는 명렬표면 어느 학년인지 물어본다
+  function pickGrade(all) {
+    const grades = [...new Set(all.map(s => s.grade).filter(g => g !== null))].sort((a, b) => a - b);
+    if (grades.length < 2) return all;
+    const list = grades.map(g => `${g}학년(${all.filter(s => s.grade === g).length}명)`).join(', ');
+    const ans = prompt(`이 엑셀에는 여러 학년이 있습니다: ${list}\n졸업사진을 찍을 학년 숫자를 입력하세요.`, String(Math.max(...grades)));
+    if (ans === null) return null;
+    const pick = all.filter(s => s.grade === parseInt(ans));
+    if (!pick.length) toast('그 학년이 엑셀에 없습니다');
+    return pick.length ? pick : null;
+  }
+
   $('fileIn').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
     if (isGroup()) {
       try {
-        const { readTeams } = await import('./roster.js');
-        const r = await act('roster', { teams: await readTeams(await f.arrayBuffer()) });
+        const { readTeams, readRoster } = await import('./roster.js');
+        const buf = await f.arrayBuffer(), teams = await readTeams(buf);
+        if (!teams) {                  // 보통 명렬표 → 명단을 깔아 놓고 화면에서 단체를 짠다
+          let all = await readRoster(buf);
+          if (!all.length) all = await readRoster(buf, true);      // 반·번호 없이 이름만 있는 명단
+          if (!all.length) return toast('명단을 찾지 못했습니다. 이름(성명) 열이 있는지 확인해 주세요.');
+          const pick = pickGrade(all);
+          if (!pick) return;
+          const n = Object.keys(st.students).filter(k => !st.teams[k]).length;
+          const clear = n > 0 && confirm(`접수하지 않은 단체 ${n}팀이 이미 있습니다. 지우고 새로 짤까요?\n\n[확인] 지우고 새로 짜기\n[취소] 그대로 두고 명단만 넣기`);
+          const r = await act('roster', { pool: pick.map(s => ({ cls: s.cls, num: s.num, name: s.name })), clear });
+          if (!r.ok) return toast(r.msg);
+          tab = 'notyet'; $('side').innerHTML = ''; show(); poll.refresh(); openBuilder();
+          return toast(`명단 ${r.count}명을 불러왔습니다. 이름을 골라 단체를 짜세요`);
+        }
+        const r = await act('roster', { teams });
         if (!r.ok) return toast('단체 명단을 찾지 못했습니다. "대표자" 열이 있는지 확인해 주세요.');
         tab = 'notyet'; $('side').innerHTML = ''; show(); poll.refresh();
         return toast(`단체 ${r.count}팀을 추가했습니다` + (r.skipped ? ` (이미 있는 ${r.skipped}팀은 건너뜀)` : ''));
@@ -550,17 +581,10 @@
       const { readRoster } = await import('./roster.js');
       const all = await readRoster(await f.arrayBuffer(), isKinder());
       if (!all.length) return toast(isKinder() ? '명단을 찾지 못했습니다. 이름(성명) 열이 있는지 확인해 주세요.' : '명단을 찾지 못했습니다. 반·번호·이름(성명) 열이 있는지 확인해 주세요.');
-      const grades = [...new Set(all.map(s => s.grade).filter(g => g !== null))].sort((a, b) => a - b);
-      let grade = grades.length === 1 ? grades[0] : null, pick = all;
-      if (grades.length > 1) {   // 여러 학년이 들어 있는 명렬표
-        const list = grades.map(g => `${g}학년(${all.filter(s => s.grade === g).length}명)`).join(', ');
-        const ans = prompt(`이 엑셀에는 여러 학년이 있습니다: ${list}\n졸업사진을 찍을 학년 숫자를 입력하세요.`, String(Math.max(...grades)));
-        if (ans === null) return;
-        grade = parseInt(ans);
-        pick = all.filter(s => s.grade === grade);
-        if (!pick.length) return toast('그 학년이 엑셀에 없습니다');
-      }
-      r = await act('roster', { grade, students: pick.map(s => ({ cls: s.cls, num: s.num, name: s.name })) });
+      const pick = pickGrade(all);
+      if (!pick) return;
+      const one = pick.find(s => s.grade !== null);
+      r = await act('roster', { grade: one ? one.grade : null, students: pick.map(s => ({ cls: s.cls, num: s.num, name: s.name })) });
     } catch (e) { return toast('명단을 올리지 못했습니다. 엑셀 파일(.xlsx)과 인터넷 연결을 확인해 주세요.'); }
     if (r.ok) { toast(isKinder() ? `유치원 명단 ${r.count}명을 불러왔습니다` : `${r.grade ? r.grade + '학년 ' : ''}명단 ${r.count}명 (${r.classes.join(', ')}반)을 불러왔습니다`); tab = 'notyet'; $('side').innerHTML = ''; }
     else toast(r.msg);
@@ -579,7 +603,7 @@
   $('recallBtn').onclick = () => run('recall', {}, '다시 불렀습니다');
   $('undoBtn').onclick = () => run('undo', {});
   document.addEventListener('keydown', e => {
-    if ($('pwBox').open || $('grpBox').open || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+    if (document.querySelector('dialog[open]') || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); if (!e.repeat) step('next', {}); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); run('undo', {}); }
   });
