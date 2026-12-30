@@ -254,6 +254,7 @@
   }
 
   keepAwake();
+  keepAwakeVideo('awake-dark.mp4');
   startPolling(r => { if (!r.same) render(r.state); }, ok => { $('conn').style.display = ok ? 'none' : 'block'; });
 </script>
 </body>

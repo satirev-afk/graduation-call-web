@@ -60,6 +60,40 @@ function keepAwake() {
   on();
 }
 
+// 스탠바이미(LG TV)는 손대지 않으면 화면보호기가 뜨고, 영상이 화면 가득 재생 중일 때만 안 뜬다.
+// 그래서 배경색과 같은 소리 없는 영상을 맨 뒤에 깔아 계속 튼다.
+// TV 는 영상과 소리를 함께 틀면 서로 끊을 수 있어, 부르는 동안에는 영상을 내렸다가 끝나면 다시 튼다.
+function keepAwakeVideo(src) {
+  const v = document.createElement('video'), tag = document.createElement('div');
+  v.muted = true; v.loop = true;
+  ['muted', 'loop', 'playsinline'].forEach(a => v.setAttribute(a, ''));
+  v.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;object-fit:fill;z-index:-1;pointer-events:none';
+  tag.style.cssText = 'position:fixed;right:1vmin;bottom:.4vmin;font-size:1.7vmin;color:#8fa3c2;z-index:9;pointer-events:none';
+  document.body.appendChild(v); document.body.appendChild(tag);
+  let quiet = false, last = -1;
+  const start = () => {
+    if (quiet) return;
+    last = -1;
+    v.src = src;
+    const p = v.play();
+    if (p && p.catch) p.catch(() => {});
+  };
+  document.addEventListener('speakstart', () => {
+    if (quiet) return;
+    quiet = true;
+    v.pause(); v.removeAttribute('src'); v.load();
+  });
+  document.addEventListener('speakend', () => { quiet = false; start(); });
+  setInterval(() => {                 // 5초마다 살펴보고 멈춰 있으면 다시 튼다
+    if (quiet || document.hidden) return;
+    const ok = !v.paused && v.currentTime !== last;
+    last = v.currentTime;
+    tag.textContent = ok ? '화면 유지 중' : '화면 유지 안 됨';
+    if (!ok) start();
+  }, 5000);
+  start();
+}
+
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -135,6 +169,7 @@ const player = new Audio();
 player.preload = 'auto';
 // 첫 화면을 누를 때 한 번 소리를 내 두어야 나중에도 브라우저가 틀어 준다
 function unlockAudio() {
+  document.dispatchEvent(new Event('speakstart'));   // 뒤이어 나오는 시험 방송이 끝나면 speakend
   try {
     player.src = 'sounds/silence.wav';
     const p = player.play();
@@ -204,6 +239,7 @@ function makeAnnouncer() {
   async function run() {
     if (busy) return;
     busy = true;
+    document.dispatchEvent(new Event('speakstart'));
     while (queue.length) {
       const { texts, repeat, onStart, onEnd } = queue.shift();
       onStart && onStart();
@@ -216,6 +252,7 @@ function makeAnnouncer() {
       onEnd && onEnd();
     }
     busy = false;
+    document.dispatchEvent(new Event('speakend'));
   }
   return { add(item) { queue.push(item); run(); } };
 }

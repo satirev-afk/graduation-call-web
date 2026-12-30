@@ -242,6 +242,11 @@
 
   addEventListener('resize', () => { if (cls === null || kind !== 'elem') draw(); });
   keepAwake();
+  keepAwakeVideo('awake-light.mp4');
+  // 처음 누를 때 한 번 전체 화면으로 (화면보호기는 영상이 화면 가득할 때만 안 뜬다)
+  document.addEventListener('click', () => {
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+  }, { once: true });
   startPolling(r => { if (r.same) return; st = r.state; if (!$('confirm').classList.contains('show')) draw(); },
                ok => { $('conn').style.display = ok ? 'none' : 'block'; });
 </script>
