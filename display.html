@@ -40,9 +40,15 @@
   .next { flex: 3; margin-right: 3vmin; background: #1b3459; border-radius: 3vmin; padding: 2vmin 3vmin; overflow: hidden;
           display: flex; flex-direction: column; }
   .next h2, .count h2 { font-size: 3.4vmin; color: #b9cbe6; margin-bottom: 1vmin; font-weight: 700; line-height: 1.2; }
-  /* 12팀: 가로 화면은 3칸 × 4줄, 세로 화면은 2칸 × 6줄. 줄 높이는 칸에 맞춰 나눈다 */
-  .next ol { list-style: none; flex: 1; min-height: 0; display: grid; align-items: center; gap: 0 2.5vmin;
-             grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); }
+  /* 앞의 4팀(#next)은 고정, 그다음부터는 8팀씩 한 쪽(#roll .page)이 되어 천천히 넘어간다. 순서는 위에서 아래로 */
+  .next .list { flex: 1; min-height: 0; display: flex; }
+  .next ol { list-style: none; display: grid; grid-auto-flow: column; align-items: center; gap: 0 2.5vmin;
+             grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); }
+  .next #next { flex: 0 0 calc((100% - 5vmin) / 3); grid-template-columns: minmax(0, 1fr); }
+  .next #next.none { flex: 1; }
+  .next .roll { flex: 1; min-width: 0; min-height: 0; margin-left: 2.5vmin; overflow: hidden; }
+  .next #roll { height: 100%; }
+  .next #roll .page { height: 100%; color: #d5e1f3; }
   .next li { font-size: 4.5vmin; line-height: 1.2; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .next li b { display: inline-block; min-width: 7.6vmin; margin-right: 1vmin; color: #ffd166; }
   .next li b::after { content: '번'; font-size: 3vmin; margin-left: .3vmin; }
@@ -92,7 +98,9 @@
   @media (orientation: portrait) {
     .bottom { flex-direction: column; flex: 1.1; }
     .next { margin: 0 0 3vmin; }
-    .next ol { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); }
+    .next .list { flex-direction: column; }
+    .next #next { flex: 2 0 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+    .next .roll { flex: 4 0 0; margin-left: 0; }
     .call .name { font-size: 10vmin; }
   }
 </style>
@@ -105,7 +113,7 @@
     <div class="sub" id="callSub"></div>
   </section>
   <section class="bottom">
-    <div class="next"><h2>곧 순서입니다 · 대기번호</h2><ol id="next"></ol></div>
+    <div class="next"><h2>곧 순서입니다 · 대기번호</h2><div class="list"><ol id="next"></ol><div class="roll"><div id="roll"></div></div></div></div>
     <div class="count"><h2>대기 중</h2><div class="num" id="waitNum">0</div><div class="unit">팀</div></div>
   </section>
   <div id="start">
@@ -227,6 +235,32 @@
     }
   }
 
+  // 앞의 4팀은 고정. 그다음 팀은 8팀씩 5초 보여 주고 천천히 다음 쪽으로 밀어 올린다
+  const FIX = 4, PAGE = 8, STAY = 5000, SLIDE = 1600;
+  let pageCount = 0, pageNow = 0, pagesHtml = '';
+  function showPage(i, slide) {
+    const r = $('roll');
+    r.style.transition = slide ? `transform ${SLIDE}ms ease-in-out` : 'none';
+    r.style.transform = `translateY(${-100 * i}%)`;
+  }
+  function setPages(pages) {
+    const html = pages.join('');
+    if (html === pagesHtml) return;            // 바뀐 것이 없으면 넘어가던 화면을 건드리지 않는다
+    pagesHtml = html;
+    pageCount = pages.length;
+    if (pageNow >= pageCount) pageNow = 0;
+    // 마지막 쪽 뒤에 첫 쪽을 한 번 더 붙여, 되감지 않고 계속 같은 방향으로 이어지게 한다
+    $('roll').innerHTML = html + (pageCount > 1 ? pages[0] : '');
+    showPage(pageNow, false);
+  }
+  setInterval(() => {
+    if (pageCount < 2) return;
+    showPage(pageNow, false);                  // 바로 앞에서 맨 뒤(=첫 쪽)로 갔으면 진짜 첫 쪽으로 돌려놓고
+    $('roll').offsetHeight;                    // 화면에 반영한 다음
+    showPage(pageNow + 1, true);               // 한 쪽 밀어 올린다
+    pageNow = (pageNow + 1) % pageCount;
+  }, STAY + SLIDE);
+
   function render(st) {
     dupNames = new Set(st.dup);
     $('title').textContent = st.kind === 'group' ? '📸 단체 사진 촬영 안내' : st.kind === 'kinder' ? '🎓 유치원 졸업사진 촬영 안내' : '🎓 졸업사진 촬영 안내';
@@ -250,10 +284,12 @@
       else { pending.push(item); popShow(st, c); }  // 소리를 안 켰어도 화면은 띄움
     });
 
-    const next = st.waiting.slice(0, 12);
-    $('next').innerHTML = next.length
-      ? next.map(sid => { const s = st.students[sid] || {}, t = st.teams[sid] || {}; return `<li><b>${t.ticket || ''}</b>${nameHtml(s)}님${st.kind === 'group' ? ' 팀' : ''}</li>`; }).join('')
-      : '<li class="empty">기다리는 팀이 없습니다</li>';
+    const li = sid => { const s = st.students[sid] || {}, t = st.teams[sid] || {}; return `<li><b>${t.ticket || ''}</b>${nameHtml(s)}님${st.kind === 'group' ? ' 팀' : ''}</li>`; };
+    $('next').className = st.waiting.length ? '' : 'none';
+    $('next').innerHTML = st.waiting.slice(0, FIX).map(li).join('') || '<li class="empty">기다리는 팀이 없습니다</li>';
+    const pages = [];
+    for (let i = FIX; i < st.waiting.length; i += PAGE) pages.push(`<ol class="page">${st.waiting.slice(i, i + PAGE).map(li).join('')}</ol>`);
+    setPages(pages);
     $('waitNum').textContent = st.waiting_count;
   }
 
