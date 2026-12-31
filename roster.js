@@ -72,6 +72,13 @@ function cleanName(v) {
   return /^[가-힣\s]+$/.test(s) ? s.replace(/\s+/g, '') : s.replace(/\s+/g, ' ');
 }
 
+// '김하늘(여)' → '김하늘'. 그래야 '하늘 여 님'으로 읽지 않고, 다른 반 동명이인은 반으로 구분해 부른다.
+// 같은 반에 같은 이름이 또 있으면 반으로 구분이 안 되므로 그대로 둔다.
+export function dropGender(list) {
+  const plain = n => n.replace(/\s*\((남|여|남자|여자)\)$/, '');
+  return list.map(x => ({ ...x, name: list.some(y => y !== x && y.grade === x.grade && y.cls === x.cls && plain(y.name) === plain(x.name)) ? x.name : plain(x.name) }));
+}
+
 // 단체 명단: 대표자 열 오른쪽에 있는 이름은 모두 같이 찍는 사람이다.
 // '대표자' 열이 없는 보통 명렬표(반·번호·이름)면 null 을 준다 → 명단으로 읽어 화면에서 단체를 짠다.
 // 한 칸에 쉼표로 여러 명을 적어도, 옆 칸으로 나눠 적어도, 대표자 칸을 비우고 아래 줄에 이어 적어도 된다.
@@ -142,5 +149,5 @@ export async function readRoster(buf, kinder) {
       out.push({ grade, cls, num, name: cleanName(name) });
     }
   }
-  return out;
+  return dropGender(out);
 }
